@@ -44,7 +44,8 @@ export default function App() {
       try {
         if ((await terminarConexion()) === 'conectado') setAvisoBanco('Banco conectado. Trayendo movimientos…')
         if (tocaSincronizar()) {
-          const n = await sincronizar()
+          // Si falla (sin red, o un bloqueo puntual del proveedor), no molestamos: se reintenta al volver a abrir.
+          const n = await sincronizar().catch(() => 0)
           setAvisoBanco(n ? `${n} movimientos nuevos del banco.` : '')
         }
       } catch (err) {
