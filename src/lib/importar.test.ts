@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { huellas, interpretarTabla, leerCSV } from './importar'
+import { aCentimos, aFechaISO } from './formato'
+
+describe('formato', () => {
+  it('lee importes en formato español e inglés', () => {
+    expect(aCentimos('1.234,56')).toBe(123456)
+    expect(aCentimos('-12,5 €')).toBe(-1250)
+    expect(aCentimos('12.50')).toBe(1250)
+    expect(aCentimos('')).toBeNull()
+  })
+  it('lee fechas', () => {
+    expect(aFechaISO('5/3/2026')).toBe('2026-03-05')
+    expect(aFechaISO('15-12-26')).toBe('2026-12-15')
+    expect(aFechaISO('2026-12-15')).toBe('2026-12-15')
+  })
+})
+
+describe('importar', () => {
+  it('interpreta un extracto con cabecera tras líneas de título', () => {
+    const csv = [
+      'Movimientos de la cuenta;;;;',
+      'Fecha;Fecha valor;Movimiento;Más datos;Importe;Saldo',
+      '14/12/2026;14/12/2026;MERCADONA;Compra tarjeta;-23,45;1.000,00',
+      '13/12/2026;13/12/2026;"NOMINA; EMPRESA";;1.500,00;1.023,45',
+      'Total;;;;;',
+    ].join('\n')
+    const r = interpretarTabla(leerCSV(csv))
+    expect(r.filas).toEqual([
+      { fecha: '2026-12-14', concepto: 'MERCADONA · Compra tarjeta', importe: -2345 },
+      { fecha: '2026-12-13', concepto: 'NOMINA; EMPRESA', importe: 150000 },
+    ])
+    expect(r.descartadas).toBe(1)
+  })
+  it('admite columnas de cargo y abono', () => {
+    const r = interpretarTabla(leerCSV('Fecha,Concepto,Cargo,Abono\n01/12/2026,Luz,40.00,\n02/12/2026,Bizum,,10.00'))
+    expect(r.filas.map((f) => f.importe)).toEqual([-4000, 1000])
+  })
+  it('distingue dos movimientos idénticos el mismo día', () => {
+    const f = { fecha: '2026-12-01', concepto: 'Café', importe: -150 }
+    const [a, b] = huellas([f, f])
+    expect(a).not.toBe(b)
+  })
+})
