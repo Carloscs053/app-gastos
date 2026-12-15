@@ -29,10 +29,11 @@ export default function App() {
       </header>
 
       <main>
-        {pestana !== 'ajustes' && <AvisoPendientes onAbrir={() => setCategorizando(true)} />}
+        {/* Siempre montado para que el globo del icono esté al día, también en Ajustes. */}
+        <AvisoPendientes onAbrir={() => setCategorizando(true)} />
         {pestana === 'resumen' && <Resumen mes={mes} />}
         {pestana === 'movimientos' && <ListaMovimientos mes={mes} onEditar={(m) => setFormulario({ movimiento: m })} />}
-        {pestana === 'ajustes' && <Ajustes onCategorizar={() => setCategorizando(true)} />}
+        {pestana === 'ajustes' && <Ajustes />}
       </main>
 
       {pestana !== 'ajustes' && (

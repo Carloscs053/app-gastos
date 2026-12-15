@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento, type Regla } from '../lib/db'
 import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
+import { badgeDisponible, pedirPermisoAvisos, permisoAvisos } from '../lib/avisos'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
 import { euros, hoyISO } from '../lib/formato'
 
-export function Ajustes({ onCategorizar }: { onCategorizar: () => void }) {
+export function Ajustes() {
   const reglas = useLiveQuery(() => db.reglas.toArray(), []) ?? []
   const [previa, setPrevia] = useState<{ filas: FilaImportada[]; descartadas: number; nombre: string } | null>(null)
   const [aviso, setAviso] = useState('')
+  const [permiso, setPermiso] = useState(permisoAvisos())
 
   async function elegirExtracto(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0]
@@ -43,10 +45,12 @@ export function Ajustes({ onCategorizar }: { onCategorizar: () => void }) {
       }))
       .filter((f) => !existentes.has(f.huella))
     await db.movimientos.bulkAdd(nuevos)
-    setAviso(`Importados ${nuevos.length} movimientos. ${previa.filas.length - nuevos.length} ya estaban.`)
+    const sinCat = nuevos.filter((m) => m.categoria === SIN_CATEGORIA).length
+    setAviso(
+      `Importados ${nuevos.length} movimientos. ${previa.filas.length - nuevos.length} ya estaban.` +
+        (sinCat ? ` ${sinCat} sin categoría: los tienes en Resumen para categorizarlos cuando quieras.` : ''),
+    )
     setPrevia(null)
-    // Si quedan movimientos sin categoría, los preguntamos directamente.
-    if (nuevos.some((m) => m.categoria === SIN_CATEGORIA)) onCategorizar()
   }
 
   async function exportarCopia() {
@@ -126,6 +130,21 @@ export function Ajustes({ onCategorizar }: { onCategorizar: () => void }) {
       )}
 
       {aviso && <p className="aviso">{aviso}</p>}
+
+      <h3>Avisos</h3>
+      <p className="ayuda">
+        Muestra en el icono de la app cuántos movimientos te quedan por categorizar, sin interrumpirte.
+        En iPhone necesita la app añadida a la pantalla de inicio.
+      </p>
+      {permiso === 'granted' ? (
+        <p className="aviso">Avisos activados{badgeDisponible() ? '' : ' (este navegador no muestra el número en el icono)'}.</p>
+      ) : permiso === 'denied' ? (
+        <p className="aviso">Los avisos están bloqueados. Actívalos en Ajustes del iPhone → Notificaciones → Gastos.</p>
+      ) : permiso === 'no-disponible' ? (
+        <p className="aviso">Añade la app a la pantalla de inicio para poder activar los avisos.</p>
+      ) : (
+        <button onClick={async () => setPermiso(await pedirPermisoAvisos())}>Activar avisos</button>
+      )}
 
       <h3>Copia de seguridad</h3>
       <p className="ayuda">Tus datos solo están en este móvil. Guarda una copia de vez en cuando (por ejemplo en iCloud).</p>
