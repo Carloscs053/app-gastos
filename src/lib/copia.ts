@@ -1,4 +1,4 @@
-import { db, type Movimiento, type Regla } from './db'
+import { db, type CategoriaPropia, type Movimiento, type Regla } from './db'
 import { cifrar, descifrar, esCopiaCifrada, type CopiaCifrada } from './cifrado'
 
 interface Contenido {
@@ -6,6 +6,7 @@ interface Contenido {
   fecha: string
   movimientos: Movimiento[]
   reglas: Regla[]
+  categorias?: CategoriaPropia[] // desde v2; las copias antiguas no lo traen
 }
 
 export const contrasenaValida = (c: string) => c.length >= 8
@@ -16,6 +17,7 @@ export async function crearCopiaCifrada(contrasena: string): Promise<CopiaCifrad
     fecha: new Date().toISOString(),
     movimientos: await db.movimientos.toArray(),
     reglas: await db.reglas.toArray(),
+    categorias: await db.categorias.toArray(),
   }
   return cifrar(JSON.stringify(contenido), contrasena)
 }
@@ -49,9 +51,11 @@ export const copiaEstaCifrada = (texto: string) => {
 }
 
 export async function restaurar(c: Contenido) {
-  await db.transaction('rw', db.movimientos, db.reglas, async () => {
+  await db.transaction('rw', db.movimientos, db.reglas, db.categorias, async () => {
     await db.movimientos.clear()
     await db.reglas.clear()
+    await db.categorias.clear()
+    await db.categorias.bulkAdd(c.categorias ?? [])
     await db.movimientos.bulkAdd(c.movimientos)
     await db.reglas.bulkAdd(c.reglas ?? [])
   })

@@ -75,3 +75,13 @@ describe('conceptos genéricos', () => {
     expect(esConceptoGenerico('MISTERCAN')).toBe(false)
   })
 })
+
+describe('categorías propias', () => {
+  it('limpia el nombre y evita duplicados', async () => {
+    const { validarNombreCategoria } = await import('./categorias')
+    expect(validarNombreCategoria('  mascotas   y  perro ', [])).toBe('Mascotas y perro')
+    expect(() => validarNombreCategoria('supermercado', [])).toThrow('Ya existe “Supermercado”.')
+    expect(() => validarNombreCategoria('Gimnasio', ['gimnasio'])).toThrow()
+    expect(() => validarNombreCategoria('   ', [])).toThrow()
+  })
+})

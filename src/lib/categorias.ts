@@ -72,3 +72,24 @@ export function categorizar(
   if (c.includes('bizum')) return importe > 0 ? 'Bizum recibido' : 'Bizum enviado'
   return SIN_CATEGORIA
 }
+
+const normalizarNombre = (s: string) => s.trim().replace(/\s+/g, ' ')
+
+/** Todas las categorías de serie, para evitar duplicados al crear una propia. */
+export const CATEGORIAS_DE_SERIE: readonly string[] = [
+  ...CATEGORIAS_GASTO, ...CATEGORIAS_INGRESO, SIN_CATEGORIA, PREAUTORIZACION,
+]
+
+/**
+ * Valida el nombre de una categoría nueva. Devuelve el nombre limpio (con la primera
+ * letra en mayúscula) o lanza un error explicando el problema.
+ */
+export function validarNombreCategoria(nombre: string, existentes: readonly string[]): string {
+  const limpio = normalizarNombre(nombre)
+  if (!limpio) throw new Error('Escribe un nombre.')
+  if (limpio.length > 30) throw new Error('Máximo 30 caracteres.')
+  const final = limpio.charAt(0).toUpperCase() + limpio.slice(1)
+  const igual = [...CATEGORIAS_DE_SERIE, ...existentes].find((c) => c.toLowerCase() === final.toLowerCase())
+  if (igual) throw new Error(`Ya existe “${igual}”.`)
+  return final
+}

@@ -10,6 +10,7 @@ import { euros } from '../lib/formato'
 
 export function Ajustes() {
   const reglas = useLiveQuery(() => db.reglas.toArray(), []) ?? []
+  const categorias = useLiveQuery(() => db.categorias.toArray(), []) ?? []
   const [previa, setPrevia] = useState<{ filas: FilaImportada[]; descartadas: number; nombre: string } | null>(null)
   const [aviso, setAviso] = useState('')
   const [permiso, setPermiso] = useState(permisoAvisos())
@@ -55,10 +56,25 @@ export function Ajustes() {
     setPrevia(null)
   }
 
+  /** Quita la categoría de las opciones. Sus movimientos y reglas pasan a "Sin categoría". */
+  async function quitarCategoria(id: number, nombre: string) {
+    const usados = await db.movimientos.where('categoria').equals(nombre).count()
+    const texto = usados
+      ? `¿Quitar “${nombre}”? Sus ${usados} movimientos pasarán a “${SIN_CATEGORIA}” y se borrarán sus reglas.`
+      : `¿Quitar “${nombre}”?`
+    if (!confirm(texto)) return
+    await db.transaction('rw', db.categorias, db.movimientos, db.reglas, async () => {
+      await db.categorias.delete(id)
+      await db.movimientos.where('categoria').equals(nombre).modify({ categoria: SIN_CATEGORIA })
+      await db.reglas.filter((r) => r.categoria === nombre).delete()
+    })
+  }
+
   async function borrarTodo() {
-    if (!confirm('¿Borrar TODOS los movimientos y reglas? Haz antes una copia de seguridad.')) return
+    if (!confirm('¿Borrar TODOS los movimientos, reglas y categorías propias? Haz antes una copia de seguridad.')) return
     await db.movimientos.clear()
     await db.reglas.clear()
+    await db.categorias.clear()
     setAviso('Datos borrados.')
   }
 
@@ -109,6 +125,15 @@ export function Ajustes() {
       <AjustesBloqueo />
 
       <CopiaSeguridad />
+
+      <h3>Mis categorías</h3>
+      {categorias.length === 0 && <p className="ayuda">Crea las tuyas con “+ Nueva” al elegir la categoría de un movimiento.</p>}
+      <ul className="reglas">
+        {categorias.map((c) => (
+          <li key={c.id}><span>{c.nombre} <span className="categoria">· {c.tipo}</span></span>
+            <button onClick={() => quitarCategoria(c.id!, c.nombre)}>Quitar</button></li>
+        ))}
+      </ul>
 
       <h3>Reglas de categorías</h3>
       {reglas.length === 0 && <p className="ayuda">Al editar un movimiento puedes marcar “Usar siempre esta categoría” y la regla aparecerá aquí.</p>}

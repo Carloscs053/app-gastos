@@ -19,14 +19,27 @@ export interface Regla {
   categoria: string
 }
 
+/** Categoría creada por el usuario, además de las que vienen de serie. */
+export interface CategoriaPropia {
+  id?: number
+  nombre: string
+  tipo: 'gasto' | 'ingreso'
+}
+
 export const db = new Dexie('app-gastos') as Dexie & {
   movimientos: EntityTable<Movimiento, 'id'>
   reglas: EntityTable<Regla, 'id'>
+  categorias: EntityTable<CategoriaPropia, 'id'>
 }
 
 db.version(1).stores({
   movimientos: '++id, fecha, categoria, &huella',
   reglas: '++id, texto',
+})
+
+// v2: categorías propias.
+db.version(2).stores({
+  categorias: '++id, &nombre',
 })
 
 // Pedimos al navegador que no borre los datos si le falta espacio.
