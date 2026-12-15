@@ -39,6 +39,9 @@ main { padding: 0 16px; }
 .barra-texto { display: flex; justify-content: space-between; font-size: .95rem; margin-bottom: 4px; }
 .barra { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
 .barra div { height: 100%; background: var(--rojo); border-radius: 4px; }
+.barra.ingreso div { background: var(--verde); }
+.porcentaje { color: var(--suave); font-size: .8rem; margin-left: 4px; }
+.barras { margin-bottom: 8px; }
 
 .buscador { width: 100%; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--panel); }
 .dia { margin: 16px 0 6px; color: var(--suave); font-size: .85rem; font-weight: 500; }
