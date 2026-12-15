@@ -4,7 +4,8 @@ export const euros = (centimos: number) => fmt.format(centimos / 100)
 
 /** Convierte "1.234,56", "-12,5", "12.50" o "−3,00 €" a céntimos. Devuelve null si no es un número. */
 export function aCentimos(texto: string): number | null {
-  let t = texto.replace(/[€\s ]/g, '').replace('−', '-')
+  // Quita moneda y espacios: "28,00EUR", "-3,00 €"...
+  let t = texto.replace(/EUR|€|\s/gi, '').replace('\u2212', '-')
   if (!t) return null
   const coma = t.lastIndexOf(',')
   const punto = t.lastIndexOf('.')

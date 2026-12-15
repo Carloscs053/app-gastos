@@ -97,3 +97,19 @@ export function huellas(filas: FilaImportada[]): string[] {
     return `${base}|${n}`
   })
 }
+
+/**
+ * Devuelve los índices de las parejas "cargo provisional + DEVOLUCION COMPRA" del mismo día
+ * y mismo importe. Así no inflan ni los gastos ni los ingresos del mes.
+ */
+export function preautorizaciones(filas: FilaImportada[]): Set<number> {
+  const marcadas = new Set<number>()
+  filas.forEach((dev, i) => {
+    if (dev.importe <= 0 || !normalizar(dev.concepto).includes('devolucion compra')) return
+    const j = filas.findIndex(
+      (f, k) => !marcadas.has(k) && k !== i && f.fecha === dev.fecha && f.importe === -dev.importe,
+    )
+    if (j >= 0) { marcadas.add(i); marcadas.add(j) }
+  })
+  return marcadas
+}

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento, type Regla } from '../lib/db'
-import { categorizar } from '../lib/categorias'
-import { huellas, interpretarTabla, leerCSV, type FilaImportada } from '../lib/importar'
+import { PREAUTORIZACION, categorizar } from '../lib/categorias'
+import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
 import { euros, hoyISO } from '../lib/formato'
 
 export function Ajustes() {
@@ -33,10 +33,15 @@ export function Ajustes() {
     const existentes = new Set(
       (await db.movimientos.where('huella').anyOf(hs).toArray()).map((m) => m.huella),
     )
+    const preauts = preautorizaciones(previa.filas)
     const nuevos: Movimiento[] = previa.filas
-      .map((f, i) => ({ ...f, huella: hs[i] }))
+      .map((f, i) => ({
+        ...f,
+        huella: hs[i],
+        categoria: preauts.has(i) ? PREAUTORIZACION : categorizar(f.concepto, f.importe, reglas),
+        origen: 'importado' as const,
+      }))
       .filter((f) => !existentes.has(f.huella))
-      .map((f) => ({ ...f, categoria: categorizar(f.concepto, f.importe, reglas), origen: 'importado' as const }))
     await db.movimientos.bulkAdd(nuevos)
     setAviso(`Importados ${nuevos.length} movimientos. ${previa.filas.length - nuevos.length} ya estaban.`)
     setPrevia(null)
@@ -95,7 +100,7 @@ export function Ajustes() {
     <section className="ajustes">
       <h3>Importar del banco</h3>
       <p className="ayuda">
-        En imaginBank/CaixaBank descarga los movimientos como CSV y elígelo aquí.
+        En imaginBank descarga los movimientos (Exportar → CSV) y elígelo aquí.
         Si importas el mismo archivo dos veces no se duplica nada.
       </p>
       <label className="boton">Elegir extracto (CSV)

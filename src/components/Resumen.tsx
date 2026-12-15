@@ -1,13 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { euros } from '../lib/formato'
+import { PREAUTORIZACION } from '../lib/categorias'
 
 export function Resumen({ mes }: { mes: string }) {
-  const movs = useLiveQuery(
+  const todos = useLiveQuery(
     () => db.movimientos.where('fecha').between(`${mes}-01`, `${mes}-31`, true, true).toArray(),
     [mes],
   )
-  if (!movs) return null
+  if (!todos) return null
+  // Las preautorizaciones se anulan entre sí: no cuentan ni como gasto ni como ingreso.
+  const movs = todos.filter((m) => m.categoria !== PREAUTORIZACION)
 
   const ingresos = movs.filter((m) => m.importe > 0).reduce((s, m) => s + m.importe, 0)
   const gastos = movs.filter((m) => m.importe < 0).reduce((s, m) => s - m.importe, 0)

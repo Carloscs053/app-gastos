@@ -7,12 +7,21 @@ export const CATEGORIAS_GASTO = [
   'Ocio',
   'Ropa',
   'Salud',
+  'Seguros',
+  'Efectivo',
+  'Bizum enviado',
   'Otros gastos',
 ] as const
 
 export const CATEGORIAS_INGRESO = ['Nómina', 'Bizum recibido', 'Otros ingresos'] as const
 
 export const SIN_CATEGORIA = 'Sin categoría'
+
+/**
+ * Cobro provisional que el banco devuelve el mismo día (típico en gasolineras:
+ * cargan 120 €, lo devuelven y luego cobran lo real). No cuenta en los totales.
+ */
+export const PREAUTORIZACION = 'Preautorización'
 
 /** Reglas que vienen de serie. Las del usuario (tabla `reglas`) tienen prioridad. */
 export const REGLAS_POR_DEFECTO: { texto: string; categoria: string }[] = [
@@ -30,6 +39,22 @@ export const REGLAS_POR_DEFECTO: { texto: string; categoria: string }[] = [
   { texto: 'renfe', categoria: 'Transporte' },
   { texto: 'uber', categoria: 'Transporte' },
   { texto: 'cabify', categoria: 'Transporte' },
+  { texto: 'petroprix', categoria: 'Transporte' },
+  { texto: 'e.s. ', categoria: 'Transporte' },
+  { texto: 'gasolinera', categoria: 'Transporte' },
+  { texto: 'parking', categoria: 'Transporte' },
+  { texto: 'restaurante', categoria: 'Restaurantes' },
+  { texto: 'cafe', categoria: 'Restaurantes' },
+  { texto: 'bar ', categoria: 'Restaurantes' },
+  { texto: 'yelmo', categoria: 'Ocio' },
+  { texto: 'gym', categoria: 'Ocio' },
+  { texto: 'libreria', categoria: 'Ocio' },
+  { texto: 'loteria', categoria: 'Ocio' },
+  { texto: 'anthropic', categoria: 'Suscripciones' },
+  { texto: 'mutua', categoria: 'Seguros' },
+  { texto: 'seguro', categoria: 'Seguros' },
+  { texto: 'reint.cajero', categoria: 'Efectivo' },
+  { texto: 'cajero', categoria: 'Efectivo' },
   { texto: 'farmacia', categoria: 'Salud' },
   { texto: 'nomina', categoria: 'Nómina' },
   { texto: 'nómina', categoria: 'Nómina' },
@@ -44,6 +69,6 @@ export function categorizar(
   for (const r of [...reglasUsuario, ...REGLAS_POR_DEFECTO]) {
     if (r.texto && c.includes(r.texto.toLowerCase())) return r.categoria
   }
-  if (importe > 0 && c.includes('bizum')) return 'Bizum recibido'
+  if (c.includes('bizum')) return importe > 0 ? 'Bizum recibido' : 'Bizum enviado'
   return SIN_CATEGORIA
 }

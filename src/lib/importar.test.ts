@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { huellas, interpretarTabla, leerCSV } from './importar'
+import { huellas, interpretarTabla, leerCSV, preautorizaciones } from './importar'
 import { aCentimos, aFechaISO } from './formato'
 
 describe('formato', () => {
@@ -40,5 +40,28 @@ describe('importar', () => {
     const f = { fecha: '2026-12-01', concepto: 'Café', importe: -150 }
     const [a, b] = huellas([f, f])
     expect(a).not.toBe(b)
+  })
+})
+
+describe('formato de imaginBank', () => {
+  // Datos inventados con el mismo formato que exporta imaginBank.
+  const csv = [
+    'Concepto;Fecha;Importe;Saldo',
+    'BIZUM RECIBIDO;03/01/2026;15,00EUR;1.015,00EUR',
+    'COMPRA CON TARJETA;02/01/2026;-40,10EUR;1.000,00EUR',
+    'DEVOLUCION COMPRA;02/01/2026;100,00EUR;1.040,10EUR',
+    'GASOLINERA EJEMPLO;02/01/2026;-100,00EUR;940,10EUR',
+    '',
+  ].join('\n')
+
+  it('lee importes con "EUR" pegado', () => {
+    const r = interpretarTabla(leerCSV(csv))
+    expect(r.filas.map((f) => f.importe)).toEqual([1500, -4010, 10000, -10000])
+    expect(r.descartadas).toBe(0)
+  })
+
+  it('empareja la preautorización con su devolución', () => {
+    const r = interpretarTabla(leerCSV(csv))
+    expect([...preautorizaciones(r.filas)].sort()).toEqual([2, 3])
   })
 })
