@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento, type Regla } from '../lib/db'
-import { PREAUTORIZACION, categorizar } from '../lib/categorias'
+import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
 import { euros, hoyISO } from '../lib/formato'
 
-export function Ajustes() {
+export function Ajustes({ onCategorizar }: { onCategorizar: () => void }) {
   const reglas = useLiveQuery(() => db.reglas.toArray(), []) ?? []
   const [previa, setPrevia] = useState<{ filas: FilaImportada[]; descartadas: number; nombre: string } | null>(null)
   const [aviso, setAviso] = useState('')
@@ -45,6 +45,8 @@ export function Ajustes() {
     await db.movimientos.bulkAdd(nuevos)
     setAviso(`Importados ${nuevos.length} movimientos. ${previa.filas.length - nuevos.length} ya estaban.`)
     setPrevia(null)
+    // Si quedan movimientos sin categoría, los preguntamos directamente.
+    if (nuevos.some((m) => m.categoria === SIN_CATEGORIA)) onCategorizar()
   }
 
   async function exportarCopia() {

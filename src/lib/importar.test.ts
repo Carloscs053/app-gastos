@@ -65,3 +65,13 @@ describe('formato de imaginBank', () => {
     expect([...preautorizaciones(r.filas)].sort()).toEqual([2, 3])
   })
 })
+
+describe('conceptos genéricos', () => {
+  it('no recuerda por defecto conceptos que el banco repite', async () => {
+    const { esConceptoGenerico } = await import('./reglas')
+    expect(esConceptoGenerico('BIZUM ENVIADO')).toBe(true)
+    expect(esConceptoGenerico('COMPRA CON TARJETA')).toBe(true)
+    expect(esConceptoGenerico('TRANSFER. EN DIV.')).toBe(true)
+    expect(esConceptoGenerico('MISTERCAN')).toBe(false)
+  })
+})

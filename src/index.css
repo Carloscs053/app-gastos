@@ -41,7 +41,8 @@ main { padding: 0 16px; }
 .barra div { height: 100%; background: var(--rojo); border-radius: 4px; }
 
 .buscador { width: 100%; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--panel); }
-.dia { margin: 16px 0 6px; color: var(--suave); font-size: .85rem; font-weight: 500; text-transform: capitalize; }
+.dia { margin: 16px 0 6px; color: var(--suave); font-size: .85rem; font-weight: 500; }
+.dia::first-letter { text-transform: uppercase; }
 .movimientos { list-style: none; padding: 0; margin: 0; background: var(--panel); border-radius: 14px; overflow: hidden; }
 .movimientos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--borde); }
 .movimientos li:last-child { border-bottom: 0; }
@@ -81,3 +82,19 @@ button, .boton { padding: 10px 16px; border-radius: 10px; border: 1px solid var(
 .reglas { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .reglas li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel); padding: 8px 12px; border-radius: 10px; }
 .reglas button { padding: 4px 10px; font-size: .85rem; }
+
+/* Categorizar */
+.banda { width: 100%; display: flex; justify-content: space-between; align-items: center; margin: 8px 0; background: #38bdf822; border-color: var(--acento); color: var(--texto); }
+.banda strong { color: var(--acento); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 8px 12px; border-radius: 999px; font-size: .9rem; background: var(--fondo); }
+.chip.activo { background: var(--acento); color: #0f172a; border-color: var(--acento); font-weight: 600; }
+.chip.mas { color: var(--suave); border-style: dashed; }
+.campo { display: flex; flex-direction: column; gap: 6px; color: var(--suave); font-size: .85rem; }
+.cabecera-hoja { display: flex; justify-content: space-between; align-items: baseline; }
+.contador { color: var(--suave); font-size: .85rem; }
+.pregunta { background: var(--fondo); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.grande { font-size: 1.2rem; }
+strong.grande { font-size: 1.6rem; }
+.hoja .check { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: .9rem; }
+.hoja .aviso { margin: 0; }

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento } from '../lib/db'
-import { CATEGORIAS_GASTO, CATEGORIAS_INGRESO, SIN_CATEGORIA, categorizar } from '../lib/categorias'
+import { SIN_CATEGORIA, categorizar } from '../lib/categorias'
 import { aCentimos, hoyISO } from '../lib/formato'
+import { conMismoConcepto, recordarCategoria, textoRegla } from '../lib/reglas'
+import { SelectorCategoria } from './SelectorCategoria'
 
 interface Props {
   /** Si viene, se edita ese movimiento; si no, se crea uno nuevo. */
@@ -26,7 +28,12 @@ export function FormMovimiento({ movimiento, onCerrar }: Props) {
   const [recordar, setRecordar] = useState(false)
   const [error, setError] = useState('')
 
-  const categorias = tipo === 'gasto' ? CATEGORIAS_GASTO : CATEGORIAS_INGRESO
+  // Cuántos movimientos más comparten concepto (para ofrecer cambiarlos todos a la vez).
+  const texto = textoRegla(concepto)
+  const otrosIguales = useLiveQuery(
+    async () => (texto ? (await conMismoConcepto(texto).count()) - (editando ? 1 : 0) : 0),
+    [texto, editando],
+  ) ?? 0
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
@@ -39,14 +46,8 @@ export function FormMovimiento({ movimiento, onCerrar }: Props) {
     if (editando) await db.movimientos.update(movimiento!.id!, datos)
     else await db.movimientos.add({ ...datos, origen: 'manual' })
 
-    if (recordar && concepto.trim() && cat !== SIN_CATEGORIA) {
-      await db.reglas.add({ texto: concepto.trim().toLowerCase(), categoria: cat })
-      // Aplica la regla nueva a los movimientos que aún no tienen categoría.
-      const texto = concepto.trim().toLowerCase()
-      await db.movimientos
-        .where('categoria').equals(SIN_CATEGORIA)
-        .filter((m) => m.concepto.toLowerCase().includes(texto))
-        .modify({ categoria: cat })
+    if (recordar && texto && cat !== SIN_CATEGORIA) {
+      await recordarCategoria(concepto, cat, { soloSinCategoria: false })
     }
     onCerrar()
   }
@@ -74,17 +75,20 @@ export function FormMovimiento({ movimiento, onCerrar }: Props) {
         <label>Concepto
           <input placeholder="Ej. Mercadona" value={concepto} onChange={(e) => setConcepto(e.target.value)} />
         </label>
-        <label>Categoría
-          <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-            <option value="">Automática</option>
-            {categorias.map((c) => <option key={c}>{c}</option>)}
-            <option>{SIN_CATEGORIA}</option>
-          </select>
-        </label>
-        {categoria && categoria !== SIN_CATEGORIA && (
+        <div className="campo">
+          <span>Categoría{!categoria && !editando ? ' (automática si no eliges)' : ''}</span>
+          <SelectorCategoria
+            importe={tipo === 'gasto' ? -1 : 1}
+            valor={categoria}
+            onElegir={(c) => setCategoria(c === categoria && !editando ? '' : c)}
+          />
+        </div>
+        {categoria && categoria !== SIN_CATEGORIA && texto && (
           <label className="check">
             <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
-            Usar siempre esta categoría para este concepto
+            {otrosIguales > 0
+              ? `Usar siempre esta categoría para “${concepto.trim()}” y cambiar ${otrosIguales === 1 ? 'el otro movimiento' : `los otros ${otrosIguales}`}`
+              : `Usar siempre esta categoría para “${concepto.trim()}”`}
           </label>
         )}
         <label>Fecha

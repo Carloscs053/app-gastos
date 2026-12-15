@@ -5,6 +5,8 @@ import { Resumen } from './components/Resumen'
 import { ListaMovimientos } from './components/ListaMovimientos'
 import { Ajustes } from './components/Ajustes'
 import { FormMovimiento } from './components/FormMovimiento'
+import { Categorizar } from './components/Categorizar'
+import { AvisoPendientes } from './components/AvisoPendientes'
 
 type Pestana = 'resumen' | 'movimientos' | 'ajustes'
 
@@ -12,6 +14,7 @@ export default function App() {
   const [pestana, setPestana] = useState<Pestana>('resumen')
   const [mes, setMes] = useState(mesActual())
   const [formulario, setFormulario] = useState<{ movimiento?: Movimiento } | null>(null)
+  const [categorizando, setCategorizando] = useState(false)
 
   return (
     <div className="app">
@@ -26,9 +29,10 @@ export default function App() {
       </header>
 
       <main>
+        {pestana !== 'ajustes' && <AvisoPendientes onAbrir={() => setCategorizando(true)} />}
         {pestana === 'resumen' && <Resumen mes={mes} />}
         {pestana === 'movimientos' && <ListaMovimientos mes={mes} onEditar={(m) => setFormulario({ movimiento: m })} />}
-        {pestana === 'ajustes' && <Ajustes />}
+        {pestana === 'ajustes' && <Ajustes onCategorizar={() => setCategorizando(true)} />}
       </main>
 
       {pestana !== 'ajustes' && (
@@ -41,6 +45,7 @@ export default function App() {
         <button className={pestana === 'ajustes' ? 'activo' : ''} onClick={() => setPestana('ajustes')}>Ajustes</button>
       </nav>
 
+      {categorizando && <Categorizar onCerrar={() => setCategorizando(false)} />}
       {formulario && <FormMovimiento movimiento={formulario.movimiento} onCerrar={() => setFormulario(null)} />}
     </div>
   )
