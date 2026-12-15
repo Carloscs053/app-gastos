@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Movimiento, type Regla } from '../lib/db'
+import { db, type Movimiento } from '../lib/db'
 import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
+import { AjustesBloqueo } from './AjustesBloqueo'
+import { CopiaSeguridad } from './CopiaSeguridad'
 import { badgeDisponible, pedirPermisoAvisos, permisoAvisos } from '../lib/avisos'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
-import { euros, hoyISO } from '../lib/formato'
+import { euros } from '../lib/formato'
 
 export function Ajustes() {
   const reglas = useLiveQuery(() => db.reglas.toArray(), []) ?? []
@@ -51,48 +53,6 @@ export function Ajustes() {
         (sinCat ? ` ${sinCat} sin categoría: los tienes en Resumen para categorizarlos cuando quieras.` : ''),
     )
     setPrevia(null)
-  }
-
-  async function exportarCopia() {
-    const datos = {
-      version: 1,
-      fecha: new Date().toISOString(),
-      movimientos: await db.movimientos.toArray(),
-      reglas: await db.reglas.toArray(),
-    }
-    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' })
-    const nombre = `gastos-copia-${hoyISO()}.json`
-    const file = new File([blob], nombre, { type: 'application/json' })
-    // En iPhone, compartir permite guardarlo en Archivos/iCloud.
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: nombre }).catch(() => {})
-    } else {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = nombre
-      a.click()
-      URL.revokeObjectURL(a.href)
-    }
-  }
-
-  async function restaurarCopia(e: React.ChangeEvent<HTMLInputElement>) {
-    const archivo = e.target.files?.[0]
-    e.target.value = ''
-    if (!archivo) return
-    try {
-      const datos = JSON.parse(await archivo.text()) as { movimientos: Movimiento[]; reglas: Regla[] }
-      if (!Array.isArray(datos.movimientos)) throw new Error()
-      if (!confirm(`Esto sustituye tus datos por los ${datos.movimientos.length} movimientos de la copia. ¿Seguir?`)) return
-      await db.transaction('rw', db.movimientos, db.reglas, async () => {
-        await db.movimientos.clear()
-        await db.reglas.clear()
-        await db.movimientos.bulkAdd(datos.movimientos)
-        await db.reglas.bulkAdd(datos.reglas ?? [])
-      })
-      setAviso('Copia restaurada.')
-    } catch {
-      setAviso('Ese archivo no parece una copia de esta app.')
-    }
   }
 
   async function borrarTodo() {
@@ -146,14 +106,9 @@ export function Ajustes() {
         <button onClick={async () => setPermiso(await pedirPermisoAvisos())}>Activar avisos</button>
       )}
 
-      <h3>Copia de seguridad</h3>
-      <p className="ayuda">Tus datos solo están en este móvil. Guarda una copia de vez en cuando (por ejemplo en iCloud).</p>
-      <div className="acciones izquierda">
-        <button onClick={exportarCopia}>Exportar copia</button>
-        <label className="boton secundario">Restaurar copia
-          <input type="file" accept=".json,application/json" hidden onChange={restaurarCopia} />
-        </label>
-      </div>
+      <AjustesBloqueo />
+
+      <CopiaSeguridad />
 
       <h3>Reglas de categorías</h3>
       {reglas.length === 0 && <p className="ayuda">Al editar un movimiento puedes marcar “Usar siempre esta categoría” y la regla aparecerá aquí.</p>}
