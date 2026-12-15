@@ -4,14 +4,28 @@ import {
   sincronizar, terminarConexionDesdeEnlace, type ConfigBanco,
 } from '../lib/banco'
 
+// Lo que escribes antes de pulsar Guardar se guarda aquí, para no perderlo si cierras la app.
+const BORRADOR = 'app-gastos-banco-borrador'
+const leerBorrador = (): { servidor?: string; token?: string } => {
+  try { return JSON.parse(localStorage.getItem(BORRADOR) ?? '{}') } catch { return {} }
+}
+
 const fecha = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
 
 /** Ajustes → Conexión con el banco. */
 export function ConexionBanco() {
   const [config, setConfig] = useState<ConfigBanco | null>(leerConfig)
-  const [servidor, setServidor] = useState(config?.servidor ?? '')
-  const [token, setToken] = useState(config?.token ?? '')
+  const [servidor, setServidorEstado] = useState(config?.servidor ?? leerBorrador().servidor ?? '')
+  const [token, setTokenEstado] = useState(config?.token ?? leerBorrador().token ?? '')
+  const setServidor = (v: string) => {
+    setServidorEstado(v)
+    localStorage.setItem(BORRADOR, JSON.stringify({ ...leerBorrador(), servidor: v }))
+  }
+  const setToken = (v: string) => {
+    setTokenEstado(v)
+    localStorage.setItem(BORRADOR, JSON.stringify({ ...leerBorrador(), token: v }))
+  }
   const [bancos, setBancos] = useState<string[] | null>(null)
   const [banco, setBanco] = useState(config?.banco ?? '')
   const [enlace, setEnlace] = useState('')
@@ -38,8 +52,9 @@ export function ConexionBanco() {
   function guardarServidor(e: React.FormEvent) {
     e.preventDefault()
     if (!/^https:\/\/[^/]+\.workers\.dev\/?$/.test(servidor.trim())) return setAviso('La dirección debe ser la de tu Worker: https://….workers.dev')
-    if (token.length < 32) return setAviso('Genera la clave del servidor.')
-    guardarConfig({ ...(config ?? {}), servidor: servidor.trim(), token })
+    if (token.trim().length < 32) return setAviso('Genera la clave del servidor o pega la que pusiste en Cloudflare.')
+    guardarConfig({ ...(config ?? {}), servidor: servidor.trim(), token: token.trim() })
+    localStorage.removeItem(BORRADOR)
     refrescar()
     setAviso('Guardado. Ahora elige tu banco.')
   }
@@ -64,17 +79,17 @@ export function ConexionBanco() {
         </p>
         <form className="formulario" onSubmit={guardarServidor}>
           <input placeholder="https://app-gastos-banco.….workers.dev" value={servidor} onChange={(e) => setServidor(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
-          {!token ? (
-            <button type="button" onClick={() => setToken(generarToken())}>Generar clave del servidor</button>
-          ) : (
-            <>
-              <p className="ayuda">Pega esta clave en Cloudflare como secreto <code>APP_TOKEN</code>. Es secreta: no la compartas.</p>
-              <div className="clave">
-                <code>{token}</code>
-                <button type="button" onClick={() => navigator.clipboard?.writeText(token).then(() => setAviso('Clave copiada.'))}>Copiar</button>
-              </div>
-            </>
-          )}
+          <p className="ayuda">
+            Clave del servidor: genera una nueva o pega la que ya tienes como secreto <code>APP_TOKEN</code> en Cloudflare.
+            Es secreta: no la compartas.
+          </p>
+          <input placeholder="Clave del servidor (APP_TOKEN)" value={token} onChange={(e) => setToken(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <div className="acciones izquierda">
+            <button type="button" onClick={() => setToken(generarToken())}>{token ? 'Generar otra' : 'Generar clave'}</button>
+            {token && (
+              <button type="button" onClick={() => navigator.clipboard?.writeText(token).then(() => setAviso('Clave copiada. Pégala en Cloudflare como APP_TOKEN y pulsa Guardar aquí.'))}>Copiar</button>
+            )}
+          </div>
           <div className="acciones izquierda"><button type="submit" className="primario">Guardar</button></div>
         </form>
         {aviso && <p className="aviso">{aviso}</p>}
