@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Movimiento } from './lib/db'
 import { mesActual, nombreMes, sumarMeses } from './lib/formato'
 import { Resumen } from './components/Resumen'
@@ -7,6 +7,8 @@ import { Ajustes } from './components/Ajustes'
 import { FormMovimiento } from './components/FormMovimiento'
 import { Categorizar } from './components/Categorizar'
 import { AvisoPendientes } from './components/AvisoPendientes'
+import { PantallaBloqueo } from './components/PantallaBloqueo'
+import { BLOQUEO_TRAS_MS, bloqueoActivo } from './lib/bloqueo'
 
 type Pestana = 'resumen' | 'movimientos' | 'ajustes'
 
@@ -15,6 +17,21 @@ export default function App() {
   const [mes, setMes] = useState(mesActual())
   const [formulario, setFormulario] = useState<{ movimiento?: Movimiento } | null>(null)
   const [categorizando, setCategorizando] = useState(false)
+  const [bloqueada, setBloqueada] = useState(bloqueoActivo)
+
+  // Si la app pasa más de un minuto en segundo plano, se vuelve a bloquear.
+  useEffect(() => {
+    let ocultaDesde = 0
+    const cambio = () => {
+      if (document.hidden) ocultaDesde = Date.now()
+      else if (ocultaDesde && Date.now() - ocultaDesde > BLOQUEO_TRAS_MS && bloqueoActivo()) setBloqueada(true)
+    }
+    document.addEventListener('visibilitychange', cambio)
+    return () => document.removeEventListener('visibilitychange', cambio)
+  }, [])
+
+  // Mientras está bloqueada no se pinta nada de la app (ni datos en pantalla ni en el DOM).
+  if (bloqueada) return <PantallaBloqueo onDesbloquear={() => setBloqueada(false)} />
 
   return (
     <div className="app">
