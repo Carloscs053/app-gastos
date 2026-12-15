@@ -9,6 +9,12 @@ import { Categorizar } from './components/Categorizar'
 import { AvisoPendientes } from './components/AvisoPendientes'
 import { PantallaBloqueo } from './components/PantallaBloqueo'
 import { BLOQUEO_TRAS_MS, bloqueoActivo } from './lib/bloqueo'
+import { AvisoPermiso } from './components/AvisoPermiso'
+import { VueltaBanco } from './components/VueltaBanco'
+import { esVueltaDelBanco, leerConfig, sincronizar, terminarConexion, tocaSincronizar } from './lib/banco'
+
+// Si iOS abrió Safari al volver del banco (almacenamiento distinto al de la app), lo detectamos aquí.
+const vueltaEnOtroContexto = esVueltaDelBanco() && !leerConfig()?.estado
 
 type Pestana = 'resumen' | 'movimientos' | 'ajustes'
 
@@ -18,6 +24,7 @@ export default function App() {
   const [formulario, setFormulario] = useState<{ movimiento?: Movimiento } | null>(null)
   const [categorizando, setCategorizando] = useState(false)
   const [bloqueada, setBloqueada] = useState(bloqueoActivo)
+  const [avisoBanco, setAvisoBanco] = useState('')
 
   // Si la app pasa más de un minuto en segundo plano, se vuelve a bloquear.
   useEffect(() => {
@@ -29,6 +36,24 @@ export default function App() {
     document.addEventListener('visibilitychange', cambio)
     return () => document.removeEventListener('visibilitychange', cambio)
   }, [])
+
+  // Tras desbloquear: terminar la conexión si volvemos del banco y sincronizar si toca.
+  useEffect(() => {
+    if (bloqueada || vueltaEnOtroContexto) return
+    ;(async () => {
+      try {
+        if ((await terminarConexion()) === 'conectado') setAvisoBanco('Banco conectado. Trayendo movimientos…')
+        if (tocaSincronizar()) {
+          const n = await sincronizar()
+          setAvisoBanco(n ? `${n} movimientos nuevos del banco.` : '')
+        }
+      } catch (err) {
+        setAvisoBanco(err instanceof Error ? err.message : 'No se ha podido conectar con el banco.')
+      }
+    })()
+  }, [bloqueada])
+
+  if (vueltaEnOtroContexto) return <VueltaBanco />
 
   // Mientras está bloqueada no se pinta nada de la app (ni datos en pantalla ni en el DOM).
   if (bloqueada) return <PantallaBloqueo onDesbloquear={() => setBloqueada(false)} />
@@ -48,6 +73,8 @@ export default function App() {
       <main>
         {/* Siempre montado para que el globo del icono esté al día, también en Ajustes. */}
         <AvisoPendientes onAbrir={() => setCategorizando(true)} />
+        {pestana !== 'ajustes' && <AvisoPermiso onRenovar={() => setPestana('ajustes')} />}
+        {avisoBanco && <button className="banda" onClick={() => setAvisoBanco('')}><span>{avisoBanco}</span><strong>✕</strong></button>}
         {pestana === 'resumen' && <Resumen mes={mes} />}
         {pestana === 'movimientos' && <ListaMovimientos mes={mes} onEditar={(m) => setFormulario({ movimiento: m })} />}
         {pestana === 'ajustes' && <Ajustes />}

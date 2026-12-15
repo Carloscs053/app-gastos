@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento } from '../lib/db'
 import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
 import { AjustesBloqueo } from './AjustesBloqueo'
+import { ConexionBanco } from './ConexionBanco'
 import { CopiaSeguridad } from './CopiaSeguridad'
 import { badgeDisponible, pedirPermisoAvisos, permisoAvisos } from '../lib/avisos'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
@@ -80,7 +81,9 @@ export function Ajustes() {
 
   return (
     <section className="ajustes">
-      <h3>Importar del banco</h3>
+      <ConexionBanco />
+
+      <h3>Importar del banco (CSV)</h3>
       <p className="ayuda">
         En imaginBank descarga los movimientos (Exportar → CSV) y elígelo aquí.
         Si importas el mismo archivo dos veces no se duplica nada.
