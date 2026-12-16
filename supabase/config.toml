@@ -1,0 +1,4 @@
+# Solo para la Edge Function de reenvío a Enable Banking.
+# La firma la pone la app en la cabecera x-eb-authorization; la función no usa el JWT de Supabase.
+[functions.enable-banking]
+verify_jwt = false

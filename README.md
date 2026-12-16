@@ -38,11 +38,12 @@ Hay que activar una vez: Settings → Pages → Source: **GitHub Actions**.
 
 ## Conexión con el banco
 
-La app habla **directamente** con [Enable Banking](https://enablebanking.com) (PSD2, solo lectura), sin servidor propio:
+Movimientos automáticos (solo lectura) de imaginBank con [Enable Banking](https://enablebanking.com) (PSD2).
 
-- La clave privada de la aplicación de Enable Banking se importa una vez (*Ajustes → Conexión con el banco*) y se guarda en el iPhone como `CryptoKey` **no extraíble** en IndexedDB: sirve para firmar, pero no se puede leer de vuelta. No va en las copias de seguridad.
-- Cada petición lleva un JWT RS256 firmado en el móvil (`src/lib/enablebanking.ts`).
-- Requiere que la API de Enable Banking acepte peticiones desde el navegador (CORS); *Probar y guardar* lo comprueba.
+- El ID de la aplicación y la clave privada (`.pem`) se importan en la app y se quedan en el iPhone; la clave como
+  `CryptoKey` no extraíble (`src/lib/enablebanking.ts`). La app firma cada petición.
+- La API de Enable Banking no acepta llamadas desde una web (CORS), así que las peticiones pasan por una Edge Function de Supabase
+  (`supabase/functions/enable-banking/index.ts`, instrucciones en `supabase/README.md`) que solo las reenvía: no guarda nada ni tiene secretos.
 
 ## Privacidad
 

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import {
-  appIdValido, desconectar, empezarConexion, estadoPermiso, guardarConfig, leerConfig, listarBancos,
+  appIdValido, desconectar, esURLFuncion, empezarConexion, estadoPermiso, guardarConfig, leerConfig, listarBancos,
   probarConexion, sincronizar, terminarConexionDesdeEnlace, type ConfigBanco,
 } from '../lib/banco'
 import { borrarClave, guardarClave, leerClave } from '../lib/enablebanking'
 
-// El ID que escribes antes de pulsar Guardar se guarda aquí, para no perderlo si cierras la app.
-const BORRADOR = 'app-gastos-banco-borrador'
+// Lo que escribes antes de pulsar Guardar se guarda aquí, para no perderlo si cierras la app.
+const BORRADOR = 'app-gastos-banco-borrador-v3'
+type Borrador = { relay?: string; appId?: string }
+const leerBorrador = (): Borrador => {
+  try { return JSON.parse(localStorage.getItem(BORRADOR) ?? '{}') } catch { return {} }
+}
+const guardarBorrador = (b: Borrador) => localStorage.setItem(BORRADOR, JSON.stringify({ ...leerBorrador(), ...b }))
 
 const fecha = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
@@ -14,8 +19,10 @@ const fecha = (iso?: string) =>
 /** Ajustes → Conexión con el banco. */
 export function ConexionBanco() {
   const [config, setConfig] = useState<ConfigBanco | null>(leerConfig)
-  const [appId, setAppIdEstado] = useState(config?.appId ?? (localStorage.getItem(BORRADOR) ?? '').replace(/^\{.*$/, '')) // el borrador antiguo era JSON
-  const setAppId = (v: string) => { setAppIdEstado(v); localStorage.setItem(BORRADOR, v) }
+  const [appId, setAppIdEstado] = useState(config?.appId ?? leerBorrador().appId ?? '')
+  const setAppId = (v: string) => { setAppIdEstado(v); guardarBorrador({ appId: v }) }
+  const [relay, setRelayEstado] = useState(config?.relay ?? leerBorrador().relay ?? '')
+  const setRelay = (v: string) => { setRelayEstado(v); guardarBorrador({ relay: v }) }
   const [hayClave, setHayClave] = useState(false)
   const [bancos, setBancos] = useState<string[] | null>(null)
   const [banco, setBanco] = useState(config?.banco ?? '')
@@ -57,9 +64,10 @@ export function ConexionBanco() {
   }
 
   const probarYGuardar = () => accion(async () => {
-    if (!appIdValido(appId)) throw new Error('El ID de la aplicación tiene este formato: a1b2c3d4-e5f6-…')
+    if (!esURLFuncion(relay)) throw new Error('La dirección debe ser la de tu función: https://<proyecto>.supabase.co/functions/v1/enable-banking')
     if (!hayClave) throw new Error('Importa primero el archivo .pem.')
-    const c: ConfigBanco = { ...(config ?? {}), appId: appId.trim() }
+    if (!appIdValido(appId)) throw new Error('El ID de la aplicación tiene este formato: a1b2c3d4-e5f6-…')
+    const c: ConfigBanco = { ...(config ?? {}), appId: appId.trim(), relay: relay.trim() }
     const n = await probarConexion(c)
     guardarConfig(c)
     localStorage.removeItem(BORRADOR)
@@ -82,19 +90,22 @@ export function ConexionBanco() {
       <>
         <h3>Conexión con el banco</h3>
         <p className="ayuda">
-          Trae tus movimientos de imaginBank automáticamente (solo lectura) directamente desde Enable Banking.
+          Trae tus movimientos de imaginBank automáticamente (solo lectura) con Enable Banking. La clave y el ID se quedan en este iPhone;
+          tu función de Supabase solo reenvía las peticiones.
         </p>
         <div className="formulario">
-          <span className="ayuda">1. Clave privada de tu aplicación en Enable Banking</span>
+          <span className="ayuda">1. URL de tu función de Supabase</span>
+          <input placeholder="https://….supabase.co/functions/v1/enable-banking" value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
+          <span className="ayuda">2. Clave privada de Enable Banking</span>
           {hayClave ? (
             <p className="aviso">Clave guardada en este iPhone ✓</p>
           ) : (
-            <label className="boton">Importar archivo .pem
+            <label className="boton secundario">Importar archivo .pem
               <input type="file" accept=".pem,application/x-pem-file,application/x-x509-ca-cert,text/plain" hidden onChange={elegirPEM} />
             </label>
           )}
-          <span className="ayuda">2. Application ID (Control Panel → API applications)</span>
-          <input placeholder="a1b2c3d4-e5f6-7890-abcd-ef1234567890" value={appId} onChange={(e) => setAppId(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <span className="ayuda">3. ID de la aplicación en Enable Banking</span>
+          <input placeholder="Application ID: a1b2c3d4-e5f6-…" value={appId} onChange={(e) => setAppId(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           <div className="acciones izquierda">
             <button className="primario" disabled={ocupado} onClick={probarYGuardar}>Probar y guardar</button>
           </div>
@@ -171,13 +182,14 @@ export function ConexionBanco() {
             })}>Desconectar</button>
           )}
           <button className="peligro" onClick={() => accion(async () => {
-            if (!confirm('¿Borrar la clave privada y la configuración del banco de este iPhone?')) return
+            if (!confirm('¿Borrar la configuración del banco y la clave de este iPhone?')) return
             await desconectar()
             await borrarClave()
             guardarConfig(null)
-            setHayClave(false); setAppId(''); setBancos(null)
-            return 'Clave y configuración borradas.'
-          })}>Borrar clave y configuración</button>
+            setHayClave(false); setAppId(''); setRelay(''); setBancos(null)
+            localStorage.removeItem(BORRADOR)
+            return 'Configuración borrada.'
+          })}>Borrar configuración</button>
         </div>
       </details>
 
