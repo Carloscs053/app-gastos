@@ -6,11 +6,9 @@ import { hoyISO } from './formato'
 import * as eb from './enablebanking'
 
 /**
- * Conexión con el banco a través de Enable Banking, de dos formas:
- * - **servidor** (por defecto): el Worker de Cloudflare (worker/worker.js) guarda la clave y firma.
- *   Hace falta porque la API de Enable Banking no acepta llamadas desde una web (CORS).
- * - **directo**: la app firma con una clave no extraíble guardada en el iPhone (enablebanking.ts).
- *   Solo funciona si Enable Banking permite el origen de la app.
+ * Conexión con el banco a través de Enable Banking. El ID de la aplicación y la clave privada
+ * están en este iPhone (la clave, no extraíble); las peticiones pasan por un Worker de
+ * Cloudflare que solo reenvía (Enable Banking no acepta llamadas desde una web).
  * La configuración se guarda solo en este móvil.
  */
 
@@ -23,9 +21,8 @@ const SOLAPE_DIAS = 7
 const PRIMERA_VEZ_DIAS = 90
 
 export interface ConfigBanco {
-  servidor?: string // modo servidor: https://app-gastos-banco.<tu-subdominio>.workers.dev
-  token?: string // modo servidor: APP_TOKEN, el mismo que el secreto de Cloudflare
-  appId?: string // modo directo: Application ID de Enable Banking
+  appId: string // Application ID de Enable Banking
+  relay?: string // Worker que reenvía: https://app-gastos-banco.<tu-subdominio>.workers.dev (sin él, llamada directa)
   banco?: string
   estado?: string // para comprobar que la vuelta del banco es la nuestra
   sesion?: string
@@ -37,7 +34,7 @@ export interface ConfigBanco {
 export const leerConfig = (): ConfigBanco | null => {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE) ?? 'null')
-    return c?.servidor || c?.appId ? c : null
+    return c?.appId ? c : null
   } catch {
     return null
   }
@@ -50,39 +47,16 @@ export const generarToken = () => aBase64(aleatorio(32)).replace(/[+/=]/g, (c) =
 
 export const appIdValido = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim())
 
-// ---------- Transporte: servidor o directo ----------
+// ---------- Llamadas ----------
 
-type Sesion = { sesion: string; cuentas: string[]; validoHasta: string | null }
-
-async function alServidor<T>(c: ConfigBanco, ruta: string, cuerpo: unknown = {}): Promise<T> {
-  let r: Response
-  try {
-    r = await fetch(c.servidor!.replace(/\/$/, '') + ruta, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo),
-    })
-  } catch {
-    throw new Error(navigator.onLine ? 'No se puede contactar con tu servidor. Si hay fútbol, puede ser un bloqueo temporal.' : 'Sin conexión a internet.')
-  }
-  const datos = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(datos.error || `Error ${r.status} del servidor`)
-  return datos as T
-}
+const destino = (c: ConfigBanco): eb.Destino => ({ appId: c.appId, relay: c.relay })
 
 const api = {
-  bancos: (c: ConfigBanco) =>
-    c.servidor ? alServidor<{ nombre: string }[]>(c, '/bancos') : eb.bancos(c.appId!),
-  conectar: (c: ConfigBanco, banco: string, estado: string) =>
-    c.servidor ? alServidor<{ url: string }>(c, '/conectar', { banco, estado }) : eb.conectar(c.appId!, banco, estado),
-  sesion: (c: ConfigBanco, code: string) =>
-    c.servidor ? alServidor<Sesion>(c, '/sesion', { code }) : eb.crearSesion(c.appId!, code),
-  movimientos: (c: ConfigBanco, cuentas: string[], desde: string) =>
-    c.servidor
-      ? alServidor<{ movimientos: eb.MovimientoEB[] }>(c, '/movimientos', { cuentas, desde })
-      : eb.movimientos(c.appId!, cuentas, desde),
-  desconectar: (c: ConfigBanco, sesion: string) =>
-    c.servidor ? alServidor(c, '/desconectar', { sesion }) : eb.borrarSesion(c.appId!, sesion),
+  bancos: (c: ConfigBanco) => eb.bancos(destino(c)),
+  conectar: (c: ConfigBanco, banco: string, estado: string) => eb.conectar(destino(c), banco, estado),
+  sesion: (c: ConfigBanco, code: string) => eb.crearSesion(destino(c), code),
+  movimientos: (c: ConfigBanco, cuentas: string[], desde: string) => eb.movimientos(destino(c), cuentas, desde),
+  desconectar: (c: ConfigBanco, sesion: string) => eb.borrarSesion(destino(c), sesion),
 }
 
 /** Hace una llamada sencilla (lista de bancos) para comprobar que todo está bien configurado. */
@@ -132,7 +106,7 @@ export async function terminarConexionDesdeEnlace(url: string) {
   if (p.get('error')) throw new Error('El banco no ha dado el permiso.')
   if (!code) throw new Error('Ese enlace no trae el código del banco.')
   const c = leerConfig()
-  if (!c?.servidor && !c?.appId) throw new Error('Configura primero la conexión.')
+  if (!c?.appId) throw new Error('Configura primero la conexión.')
   if (!state || state !== c.estado) throw new Error('La respuesta del banco no coincide con la petición. Vuelve a pulsar Conectar.')
   const s = await api.sesion(c, code)
   guardarConfig({
@@ -161,7 +135,7 @@ export async function desconectar() {
   const c = leerConfig()
   if (!c) return
   if (c.sesion) await api.desconectar(c, c.sesion).catch(() => {})
-  guardarConfig({ servidor: c.servidor, token: c.token, appId: c.appId })
+  guardarConfig({ appId: c.appId, relay: c.relay })
 }
 
 // ---------- Sincronizar ----------

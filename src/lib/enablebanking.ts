@@ -1,16 +1,19 @@
 import { db } from './db'
 
 /**
- * Llamadas directas desde la app a la API de Enable Banking, sin servidor intermedio.
+ * Llamadas desde la app a la API de Enable Banking. La firma se hace en el iPhone.
  *
  * - La clave privada (.pem) se importa una vez y se guarda en este iPhone como CryptoKey
  *   NO extraíble: la app puede firmar con ella, pero nadie (ni la propia app) puede leerla de vuelta.
  * - Cada petición lleva un JWT RS256 firmado en el móvil.
- * - Funciona solo si Enable Banking acepta peticiones desde un navegador (CORS).
- *   `probarConexion` lo comprueba y da un mensaje claro si no.
+ * - Enable Banking no acepta peticiones desde un navegador (CORS), así que se pasa por
+ *   un Worker de Cloudflare (worker/worker.js) que solo reenvía: no guarda nada ni tiene secretos.
  */
 
 const API = 'https://api.enablebanking.com'
+
+/** A quién se llama: el ID de la aplicación (para firmar) y, si hay, el Worker que reenvía (por CORS). */
+export interface Destino { appId: string; relay?: string }
 export const REDIRECCION = 'https://carloscs053.github.io/app-gastos/'
 const DIAS_PERMISO = 180
 const ID_CLAVE = 'enable-banking'
@@ -91,15 +94,15 @@ export function normalizar(t: TransaccionEB): MovimientoEB | null {
 
 export class ErrorConexion extends Error {}
 
-async function eb<T>(appId: string, ruta: string, opciones: RequestInit = {}): Promise<T> {
+async function eb<T>(dest: Destino, ruta: string, opciones: RequestInit = {}): Promise<T> {
   const clave = await leerClave()
   if (!clave) throw new Error('Falta la clave privada de Enable Banking. Impórtala en Ajustes.')
   let r: Response
   try {
-    r = await fetch(API + ruta, {
+    r = await fetch((dest.relay ? dest.relay.replace(/\/$/, '') : API) + ruta, {
       ...opciones,
       headers: {
-        Authorization: `Bearer ${await crearJWT(appId, clave)}`,
+        Authorization: `Bearer ${await crearJWT(dest.appId, clave)}`,
         'Content-Type': 'application/json',
         ...(opciones.headers ?? {}),
       },
@@ -107,9 +110,11 @@ async function eb<T>(appId: string, ruta: string, opciones: RequestInit = {}): P
   } catch {
     // fetch solo lanza aquí si no hay red o si el navegador bloquea la llamada (CORS).
     throw new ErrorConexion(
-      navigator.onLine
-        ? 'No se puede hablar con Enable Banking desde la app: es posible que su API no acepte llamadas directas desde una web (CORS).'
-        : 'Sin conexión a internet.',
+      !navigator.onLine
+        ? 'Sin conexión a internet.'
+        : dest.relay
+          ? 'No se puede contactar con tu Worker de Cloudflare. Revisa la dirección; si hay fútbol, puede ser un bloqueo temporal.'
+          : 'No se puede hablar con Enable Banking desde la app: su API no acepta llamadas directas desde una web (CORS).',
     )
   }
   const datos = await r.json().catch(() => ({}))
@@ -121,14 +126,14 @@ async function eb<T>(appId: string, ruta: string, opciones: RequestInit = {}): P
   return datos as T
 }
 
-export async function bancos(appId: string) {
-  const d = await eb<{ aspsps: { name: string; maximum_consent_validity?: number }[] }>(appId, '/aspsps?country=ES&psu_type=personal')
+export async function bancos(dest: Destino) {
+  const d = await eb<{ aspsps: { name: string; maximum_consent_validity?: number }[] }>(dest, '/aspsps?country=ES&psu_type=personal')
   return d.aspsps.map((a) => ({ nombre: a.name, maxDias: a.maximum_consent_validity }))
 }
 
-export async function conectar(appId: string, banco: string, estado: string) {
+export async function conectar(dest: Destino, banco: string, estado: string) {
   const validoHasta = new Date(Date.now() + DIAS_PERMISO * 86400_000).toISOString()
-  const d = await eb<{ url: string }>(appId, '/auth', {
+  const d = await eb<{ url: string }>(dest, '/auth', {
     method: 'POST',
     body: JSON.stringify({
       access: { valid_until: validoHasta },
@@ -142,14 +147,14 @@ export async function conectar(appId: string, banco: string, estado: string) {
   return { url: d.url }
 }
 
-export async function crearSesion(appId: string, code: string) {
+export async function crearSesion(dest: Destino, code: string) {
   const d = await eb<{ session_id: string; accounts: { uid: string }[]; access?: { valid_until?: string } }>(
-    appId, '/sessions', { method: 'POST', body: JSON.stringify({ code }) },
+    dest, '/sessions', { method: 'POST', body: JSON.stringify({ code }) },
   )
   return { sesion: d.session_id, cuentas: d.accounts.map((a) => a.uid), validoHasta: d.access?.valid_until ?? null }
 }
 
-export async function movimientos(appId: string, cuentas: string[], desde: string) {
+export async function movimientos(dest: Destino, cuentas: string[], desde: string) {
   const salida: MovimientoEB[] = []
   for (const cuenta of cuentas) {
     let continuacion: string | null = null
@@ -158,7 +163,7 @@ export async function movimientos(appId: string, cuentas: string[], desde: strin
       const q = new URLSearchParams({ date_from: desde })
       if (continuacion) q.set('continuation_key', continuacion)
       const d: { transactions?: TransaccionEB[]; continuation_key?: string } =
-        await eb(appId, `/accounts/${encodeURIComponent(cuenta)}/transactions?${q}`)
+        await eb(dest, `/accounts/${encodeURIComponent(cuenta)}/transactions?${q}`)
       for (const t of d.transactions ?? []) {
         if (t.status && t.status !== 'BOOK') continue // solo movimientos ya contabilizados
         const m = normalizar(t)
@@ -170,5 +175,5 @@ export async function movimientos(appId: string, cuentas: string[], desde: strin
   return { movimientos: salida }
 }
 
-export const borrarSesion = (appId: string, sesion: string) =>
-  eb(appId, `/sessions/${encodeURIComponent(sesion)}`, { method: 'DELETE' })
+export const borrarSesion = (dest: Destino, sesion: string) =>
+  eb(dest, `/sessions/${encodeURIComponent(sesion)}`, { method: 'DELETE' })

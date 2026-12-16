@@ -40,10 +40,10 @@ Hay que activar una vez: Settings → Pages → Source: **GitHub Actions**.
 
 Movimientos automáticos (solo lectura) de imaginBank con [Enable Banking](https://enablebanking.com) (PSD2).
 
-- **Con servidor (lo normal):** la API de Enable Banking no acepta llamadas desde una web (CORS), así que la app habla con un
-  Cloudflare Worker (`worker/worker.js`, instrucciones en `worker/README.md`) que guarda la clave privada como secreto y firma.
-- **Directa (experimental):** la app firma con la clave guardada en el iPhone como `CryptoKey` no extraíble
-  (`src/lib/enablebanking.ts`). Solo funciona si Enable Banking permite el origen de la app.
+- El ID de la aplicación y la clave privada (`.pem`) se importan en la app y se quedan en el iPhone; la clave como
+  `CryptoKey` no extraíble (`src/lib/enablebanking.ts`). La app firma cada petición.
+- La API de Enable Banking no acepta llamadas desde una web (CORS), así que las peticiones pasan por un Cloudflare Worker
+  (`worker/worker.js`, instrucciones en `worker/README.md`) que solo las reenvía: no guarda nada ni tiene secretos.
 
 ## Privacidad
 
