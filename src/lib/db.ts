@@ -26,10 +26,17 @@ export interface CategoriaPropia {
   tipo: 'gasto' | 'ingreso'
 }
 
+/** Claves criptográficas no extraíbles (p. ej. la de Enable Banking). */
+export interface ClaveGuardada {
+  id: string
+  clave: CryptoKey
+}
+
 export const db = new Dexie('app-gastos') as Dexie & {
   movimientos: EntityTable<Movimiento, 'id'>
   reglas: EntityTable<Regla, 'id'>
   categorias: EntityTable<CategoriaPropia, 'id'>
+  claves: EntityTable<ClaveGuardada, 'id'>
 }
 
 db.version(1).stores({
@@ -40,6 +47,11 @@ db.version(1).stores({
 // v2: categorías propias.
 db.version(2).stores({
   categorias: '++id, &nombre',
+})
+
+// v3: claves no extraíbles. No se incluyen en las copias de seguridad.
+db.version(3).stores({
+  claves: 'id',
 })
 
 // Pedimos al navegador que no borre los datos si le falta espacio.

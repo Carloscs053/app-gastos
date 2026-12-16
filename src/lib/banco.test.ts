@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { estadoPermiso, generarToken, huellaBanco } from './banco'
-// @ts-expect-error: el worker es JavaScript plano, sin tipos
-import { crearJWT, igualSeguro, normalizar } from '../../worker/worker.js'
+import { appIdValido, estadoPermiso, generarToken, huellaBanco } from './banco'
+import { crearJWT, importarPEM, normalizar } from './enablebanking'
 
 const DIA = 86400_000
-const base = { servidor: 'https://x.workers.dev', token: 't', sesion: 's' }
+const base = { appId: '00000000-0000-0000-0000-000000000000', sesion: 's' }
 
 describe('recordatorio del permiso', () => {
   const ahora = Date.UTC(2026, 11, 15)
@@ -15,7 +14,7 @@ describe('recordatorio del permiso', () => {
   it('caducado', () => expect(estadoPermiso({ ...base, validoHasta: en(-1) }, ahora).tipo).toBe('caducado'))
 })
 
-describe('servidor', () => {
+describe('Enable Banking', () => {
   it('normaliza cargos y abonos', () => {
     expect(normalizar({
       booking_date: '2026-12-14', transaction_amount: { amount: '23.45', currency: 'EUR' },
@@ -28,11 +27,14 @@ describe('servidor', () => {
     expect(normalizar({ transaction_amount: { amount: '1' } })).toBeNull()
   })
 
-  it('compara el token sin atajos', () => {
-    expect(igualSeguro('abc', 'abc')).toBe(true)
-    expect(igualSeguro('abc', 'abd')).toBe(false)
-    expect(igualSeguro('abc', 'abcd')).toBe(false)
-    expect(igualSeguro(undefined, 'abc')).toBe(false)
+  it('rechaza claves en formato equivocado', async () => {
+    await expect(importarPEM('-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----')).rejects.toThrow('PKCS#1')
+    await expect(importarPEM('hola')).rejects.toThrow('no parece una clave')
+  })
+
+  it('valida el formato del Application ID', () => {
+    expect(appIdValido('a1b2c3d4-e5f6-7890-abcd-ef1234567890')).toBe(true)
+    expect(appIdValido('mi-app')).toBe(false)
   })
 
   it('firma un JWT RS256 válido para Enable Banking', async () => {
@@ -42,7 +44,9 @@ describe('servidor', () => {
     )
     const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', par.privateKey))
     const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der)).match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----`
-    const jwt: string = await crearJWT('app-123', pem, 1_000_000)
+    const clave = await importarPEM(pem)
+    expect(clave.extractable).toBe(false) // nadie puede leer la clave de vuelta
+    const jwt = await crearJWT('app-123', clave, 1_000_000)
     const [h, c, f] = jwt.split('.')
     const dec = (s: string) => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')))
     expect(dec(h)).toEqual({ typ: 'JWT', alg: 'RS256', kid: 'app-123' })

@@ -36,6 +36,14 @@ npm run build
 Cada push a `main` la publica en GitHub Pages (`.github/workflows/deploy.yml`).
 Hay que activar una vez: Settings → Pages → Source: **GitHub Actions**.
 
+## Conexión con el banco
+
+La app habla **directamente** con [Enable Banking](https://enablebanking.com) (PSD2, solo lectura), sin servidor propio:
+
+- La clave privada de la aplicación de Enable Banking se importa una vez (*Ajustes → Conexión con el banco*) y se guarda en el iPhone como `CryptoKey` **no extraíble** en IndexedDB: sirve para firmar, pero no se puede leer de vuelta. No va en las copias de seguridad.
+- Cada petición lleva un JWT RS256 firmado en el móvil (`src/lib/enablebanking.ts`).
+- Requiere que la API de Enable Banking acepte peticiones desde el navegador (CORS); *Probar y guardar* lo comprueba.
+
 ## Privacidad
 
 Este repositorio es **público**. Nunca se suben extractos, copias de seguridad, importes reales ni claves.
