@@ -42,8 +42,8 @@ Movimientos automáticos (solo lectura) de imaginBank con [Enable Banking](https
 
 - El ID de la aplicación y la clave privada (`.pem`) se importan en la app y se quedan en el iPhone; la clave como
   `CryptoKey` no extraíble (`src/lib/enablebanking.ts`). La app firma cada petición.
-- La API de Enable Banking no acepta llamadas desde una web (CORS), así que las peticiones pasan por un Cloudflare Worker
-  (`worker/worker.js`, instrucciones en `worker/README.md`) que solo las reenvía: no guarda nada ni tiene secretos.
+- La API de Enable Banking no acepta llamadas desde una web (CORS), así que las peticiones pasan por una Edge Function de Supabase
+  (`supabase/functions/enable-banking/index.ts`, instrucciones en `supabase/README.md`) que solo las reenvía: no guarda nada ni tiene secretos.
 
 ## Privacidad
 

@@ -7,8 +7,8 @@ import * as eb from './enablebanking'
 
 /**
  * Conexión con el banco a través de Enable Banking. El ID de la aplicación y la clave privada
- * están en este iPhone (la clave, no extraíble); las peticiones pasan por un Worker de
- * Cloudflare que solo reenvía (Enable Banking no acepta llamadas desde una web).
+ * están en este iPhone (la clave, no extraíble); las peticiones pasan por una Edge Function
+ * de Supabase que solo reenvía (Enable Banking no acepta llamadas desde una web).
  * La configuración se guarda solo en este móvil.
  */
 
@@ -22,7 +22,7 @@ const PRIMERA_VEZ_DIAS = 90
 
 export interface ConfigBanco {
   appId: string // Application ID de Enable Banking
-  relay?: string // Worker que reenvía: https://app-gastos-banco.<tu-subdominio>.workers.dev (sin él, llamada directa)
+  relay?: string // función que reenvía: https://<proyecto>.supabase.co/functions/v1/enable-banking (sin ella, llamada directa)
   banco?: string
   estado?: string // para comprobar que la vuelta del banco es la nuestra
   sesion?: string
@@ -44,6 +44,9 @@ export const guardarConfig = (c: ConfigBanco | null) =>
 
 /** Valor aleatorio sin + / = para que viaje bien en la URL. */
 export const generarToken = () => aBase64(aleatorio(32)).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!)
+
+/** URL de la Edge Function de Supabase que reenvía a Enable Banking. */
+export const esURLFuncion = (url: string) => /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/enable-banking\/?$/.test(url.trim())
 
 export const appIdValido = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim())
 

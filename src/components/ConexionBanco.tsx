@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  appIdValido, desconectar, empezarConexion, estadoPermiso, guardarConfig, leerConfig, listarBancos,
+  appIdValido, desconectar, esURLFuncion, empezarConexion, estadoPermiso, guardarConfig, leerConfig, listarBancos,
   probarConexion, sincronizar, terminarConexionDesdeEnlace, type ConfigBanco,
 } from '../lib/banco'
 import { borrarClave, guardarClave, leerClave } from '../lib/enablebanking'
@@ -64,7 +64,7 @@ export function ConexionBanco() {
   }
 
   const probarYGuardar = () => accion(async () => {
-    if (!/^https:\/\/[^/]+\.workers\.dev\/?$/.test(relay.trim())) throw new Error('La dirección debe ser la de tu Worker: https://….workers.dev')
+    if (!esURLFuncion(relay)) throw new Error('La dirección debe ser la de tu función: https://<proyecto>.supabase.co/functions/v1/enable-banking')
     if (!hayClave) throw new Error('Importa primero el archivo .pem.')
     if (!appIdValido(appId)) throw new Error('El ID de la aplicación tiene este formato: a1b2c3d4-e5f6-…')
     const c: ConfigBanco = { ...(config ?? {}), appId: appId.trim(), relay: relay.trim() }
@@ -91,11 +91,11 @@ export function ConexionBanco() {
         <h3>Conexión con el banco</h3>
         <p className="ayuda">
           Trae tus movimientos de imaginBank automáticamente (solo lectura) con Enable Banking. La clave y el ID se quedan en este iPhone;
-          tu Worker de Cloudflare solo reenvía las peticiones.
+          tu función de Supabase solo reenvía las peticiones.
         </p>
         <div className="formulario">
-          <span className="ayuda">1. Dirección de tu Worker</span>
-          <input placeholder="https://app-gastos-banco.….workers.dev" value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
+          <span className="ayuda">1. URL de tu función de Supabase</span>
+          <input placeholder="https://….supabase.co/functions/v1/enable-banking" value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
           <span className="ayuda">2. Clave privada de Enable Banking</span>
           {hayClave ? (
             <p className="aviso">Clave guardada en este iPhone ✓</p>
