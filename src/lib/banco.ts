@@ -3,10 +3,12 @@ import { PREAUTORIZACION, categorizar } from './categorias'
 import { preautorizaciones, type FilaImportada } from './importar'
 import { aBase64, aleatorio } from './cifrado'
 import { hoyISO } from './formato'
+import * as eb from './enablebanking'
 
 /**
- * Conexión con el banco a través del mini servidor (worker/worker.js) y Enable Banking.
- * Todo lo de aquí se guarda solo en este móvil. El servidor no guarda nada.
+ * Conexión con el banco directamente con Enable Banking (sin servidor).
+ * La configuración se guarda solo en este móvil; la clave privada, como CryptoKey no extraíble
+ * (ver enablebanking.ts).
  */
 
 const CLAVE = 'app-gastos-banco'
@@ -18,8 +20,7 @@ const SOLAPE_DIAS = 7
 const PRIMERA_VEZ_DIAS = 90
 
 export interface ConfigBanco {
-  servidor: string // https://app-gastos-banco.<tu-subdominio>.workers.dev
-  token: string // APP_TOKEN: el mismo que pegas como secreto en Cloudflare
+  appId: string // Application ID de Enable Banking
   banco?: string
   estado?: string // para comprobar que la vuelta del banco es la nuestra
   sesion?: string
@@ -30,7 +31,8 @@ export interface ConfigBanco {
 
 export const leerConfig = (): ConfigBanco | null => {
   try {
-    return JSON.parse(localStorage.getItem(CLAVE) ?? 'null')
+    const c = JSON.parse(localStorage.getItem(CLAVE) ?? 'null')
+    return c?.appId ? c : null // las configuraciones antiguas (con servidor) se ignoran
   } catch {
     return null
   }
@@ -38,19 +40,13 @@ export const leerConfig = (): ConfigBanco | null => {
 export const guardarConfig = (c: ConfigBanco | null) =>
   c ? localStorage.setItem(CLAVE, JSON.stringify(c)) : localStorage.removeItem(CLAVE)
 
-/** Token aleatorio de 32 bytes para APP_TOKEN. */
+/** Valor aleatorio sin + / = para que viaje bien en la URL. */
 export const generarToken = () => aBase64(aleatorio(32)).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!)
 
-async function llamar<T>(c: ConfigBanco, ruta: string, cuerpo: unknown = {}): Promise<T> {
-  const r = await fetch(c.servidor.replace(/\/$/, '') + ruta, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cuerpo),
-  })
-  const datos = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(datos.error || `Error ${r.status} del servidor`)
-  return datos as T
-}
+export const appIdValido = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim())
+
+/** Hace una llamada sencilla (lista de bancos) para comprobar que la clave, el ID y el navegador funcionan. */
+export const probarConexion = async (c: ConfigBanco) => (await eb.bancos(c.appId)).length
 
 // ---------- Estado del permiso (para el recordatorio) ----------
 
@@ -69,14 +65,13 @@ export function estadoPermiso(c: ConfigBanco | null, ahora = Date.now()): Estado
 
 // ---------- Conectar y renovar ----------
 
-export const listarBancos = (c: ConfigBanco) =>
-  llamar<{ nombre: string; maxDias?: number }[]>(c, '/bancos')
+export const listarBancos = (c: ConfigBanco) => eb.bancos(c.appId)
 
-/** Pide al servidor la URL del banco y navega a ella. Al volver, la app llama a `terminarConexion`. */
+/** Pide a Enable Banking la URL del banco y navega a ella. Al volver, la app llama a `terminarConexion`. */
 export async function empezarConexion(c: ConfigBanco, banco: string) {
   const estado = generarToken() // sin + / = para que viaje bien en la URL
   guardarConfig({ ...c, banco, estado })
-  const { url } = await llamar<{ url: string }>(c, '/conectar', { banco, estado })
+  const { url } = await eb.conectar(c.appId, banco, estado)
   window.location.href = url
 }
 
@@ -97,9 +92,9 @@ export async function terminarConexionDesdeEnlace(url: string) {
   if (p.get('error')) throw new Error('El banco no ha dado el permiso.')
   if (!code) throw new Error('Ese enlace no trae el código del banco.')
   const c = leerConfig()
-  if (!c?.servidor) throw new Error('Configura primero el servidor.')
+  if (!c?.appId) throw new Error('Configura primero la conexión.')
   if (!state || state !== c.estado) throw new Error('La respuesta del banco no coincide con la petición. Vuelve a pulsar Conectar.')
-  const s = await llamar<{ sesion: string; cuentas: string[]; validoHasta: string | null }>(c, '/sesion', { code })
+  const s = await eb.crearSesion(c.appId, code)
   guardarConfig({
     ...c,
     estado: undefined,
@@ -125,15 +120,13 @@ export async function terminarConexion(): Promise<'nada' | 'conectado' | 'otro-c
 export async function desconectar() {
   const c = leerConfig()
   if (!c) return
-  if (c.sesion) await llamar(c, '/desconectar', { sesion: c.sesion }).catch(() => {})
-  guardarConfig({ servidor: c.servidor, token: c.token })
+  if (c.sesion) await eb.borrarSesion(c.appId, c.sesion).catch(() => {})
+  guardarConfig({ appId: c.appId })
 }
 
 // ---------- Sincronizar ----------
 
-interface MovimientoBanco extends FilaImportada {
-  referencia: string | null
-}
+type MovimientoBanco = FilaImportada & { referencia: string | null }
 
 /** Huella para no duplicar: la referencia del banco si existe; si no, fecha+importe+concepto. */
 export function huellaBanco(m: MovimientoBanco, n: number) {
@@ -154,7 +147,7 @@ export async function sincronizar(): Promise<number> {
   if (estado.tipo === 'caducado') throw new Error('El permiso del banco ha caducado. Renuévalo en Ajustes.')
 
   const desde = c.ultimaSync ? restarDias(c.ultimaSync, SOLAPE_DIAS) : restarDias(hoyISO(), PRIMERA_VEZ_DIAS)
-  const { movimientos } = await llamar<{ movimientos: MovimientoBanco[] }>(c, '/movimientos', { cuentas: c.cuentas, desde })
+  const { movimientos } = await eb.movimientos(c.appId, c.cuentas ?? [], desde)
 
   const vistos = new Map<string, number>()
   const huellas = movimientos.map((m) => {

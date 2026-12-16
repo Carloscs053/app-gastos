@@ -1,14 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  desconectar, empezarConexion, estadoPermiso, generarToken, guardarConfig, leerConfig, listarBancos,
-  sincronizar, terminarConexionDesdeEnlace, type ConfigBanco,
+  appIdValido, desconectar, empezarConexion, estadoPermiso, guardarConfig, leerConfig, listarBancos,
+  probarConexion, sincronizar, terminarConexionDesdeEnlace, type ConfigBanco,
 } from '../lib/banco'
+import { borrarClave, guardarClave, leerClave } from '../lib/enablebanking'
 
-// Lo que escribes antes de pulsar Guardar se guarda aquí, para no perderlo si cierras la app.
+// El ID que escribes antes de pulsar Guardar se guarda aquí, para no perderlo si cierras la app.
 const BORRADOR = 'app-gastos-banco-borrador'
-const leerBorrador = (): { servidor?: string; token?: string } => {
-  try { return JSON.parse(localStorage.getItem(BORRADOR) ?? '{}') } catch { return {} }
-}
 
 const fecha = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
@@ -16,21 +14,16 @@ const fecha = (iso?: string) =>
 /** Ajustes → Conexión con el banco. */
 export function ConexionBanco() {
   const [config, setConfig] = useState<ConfigBanco | null>(leerConfig)
-  const [servidor, setServidorEstado] = useState(config?.servidor ?? leerBorrador().servidor ?? '')
-  const [token, setTokenEstado] = useState(config?.token ?? leerBorrador().token ?? '')
-  const setServidor = (v: string) => {
-    setServidorEstado(v)
-    localStorage.setItem(BORRADOR, JSON.stringify({ ...leerBorrador(), servidor: v }))
-  }
-  const setToken = (v: string) => {
-    setTokenEstado(v)
-    localStorage.setItem(BORRADOR, JSON.stringify({ ...leerBorrador(), token: v }))
-  }
+  const [appId, setAppIdEstado] = useState(config?.appId ?? (localStorage.getItem(BORRADOR) ?? '').replace(/^\{.*$/, '')) // el borrador antiguo era JSON
+  const setAppId = (v: string) => { setAppIdEstado(v); localStorage.setItem(BORRADOR, v) }
+  const [hayClave, setHayClave] = useState(false)
   const [bancos, setBancos] = useState<string[] | null>(null)
   const [banco, setBanco] = useState(config?.banco ?? '')
   const [enlace, setEnlace] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
+
+  useEffect(() => { leerClave().then((c) => setHayClave(!!c)) }, [])
 
   const estado = estadoPermiso(config)
   const refrescar = () => setConfig(leerConfig())
@@ -49,15 +42,29 @@ export function ConexionBanco() {
     }
   }
 
-  function guardarServidor(e: React.FormEvent) {
-    e.preventDefault()
-    if (!/^https:\/\/[^/]+\.workers\.dev\/?$/.test(servidor.trim())) return setAviso('La dirección debe ser la de tu Worker: https://….workers.dev')
-    if (token.trim().length < 32) return setAviso('Genera la clave del servidor o pega la que pusiste en Cloudflare.')
-    guardarConfig({ ...(config ?? {}), servidor: servidor.trim(), token: token.trim() })
-    localStorage.removeItem(BORRADOR)
-    refrescar()
-    setAviso('Guardado. Ahora elige tu banco.')
+  async function elegirPEM(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    await accion(async () => {
+      await guardarClave(await f.text())
+      setHayClave(true)
+      // Enable Banking suele nombrar el archivo con el ID de la aplicación.
+      const id = f.name.replace(/\.pem$/i, '')
+      if (!appId && appIdValido(id)) setAppId(id)
+      return 'Clave guardada en este iPhone (no se puede volver a leer). Ya puedes borrar el archivo .pem.'
+    })
   }
+
+  const probarYGuardar = () => accion(async () => {
+    if (!appIdValido(appId)) throw new Error('El ID de la aplicación tiene este formato: a1b2c3d4-e5f6-…')
+    if (!hayClave) throw new Error('Importa primero el archivo .pem.')
+    const c: ConfigBanco = { ...(config ?? {}), appId: appId.trim() }
+    const n = await probarConexion(c)
+    guardarConfig(c)
+    localStorage.removeItem(BORRADOR)
+    return `Conexión con Enable Banking correcta (${n} bancos disponibles). Ahora elige tu banco.`
+  })
 
   const buscarBancos = () => accion(async () => {
     const lista = (await listarBancos(leerConfig()!)).map((b) => b.nombre)
@@ -69,29 +76,29 @@ export function ConexionBanco() {
 
   const conectar = (nombre: string) => accion(async () => { await empezarConexion(leerConfig()!, nombre) })
 
-  // ---------- Sin servidor configurado ----------
-  if (!config?.servidor) {
+  // ---------- Sin configurar ----------
+  if (!config?.appId) {
     return (
       <>
         <h3>Conexión con el banco</h3>
         <p className="ayuda">
-          Trae tus movimientos de imaginBank automáticamente (solo lectura) a través de tu servidor en Cloudflare.
+          Trae tus movimientos de imaginBank automáticamente (solo lectura) directamente desde Enable Banking.
         </p>
-        <form className="formulario" onSubmit={guardarServidor}>
-          <input placeholder="https://app-gastos-banco.….workers.dev" value={servidor} onChange={(e) => setServidor(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
-          <p className="ayuda">
-            Clave del servidor: genera una nueva o pega la que ya tienes como secreto <code>APP_TOKEN</code> en Cloudflare.
-            Es secreta: no la compartas.
-          </p>
-          <input placeholder="Clave del servidor (APP_TOKEN)" value={token} onChange={(e) => setToken(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        <div className="formulario">
+          <span className="ayuda">1. Clave privada de tu aplicación en Enable Banking</span>
+          {hayClave ? (
+            <p className="aviso">Clave guardada en este iPhone ✓</p>
+          ) : (
+            <label className="boton">Importar archivo .pem
+              <input type="file" accept=".pem,application/x-pem-file,application/x-x509-ca-cert,text/plain" hidden onChange={elegirPEM} />
+            </label>
+          )}
+          <span className="ayuda">2. Application ID (Control Panel → API applications)</span>
+          <input placeholder="a1b2c3d4-e5f6-7890-abcd-ef1234567890" value={appId} onChange={(e) => setAppId(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           <div className="acciones izquierda">
-            <button type="button" onClick={() => setToken(generarToken())}>{token ? 'Generar otra' : 'Generar clave'}</button>
-            {token && (
-              <button type="button" onClick={() => navigator.clipboard?.writeText(token).then(() => setAviso('Clave copiada. Pégala en Cloudflare como APP_TOKEN y pulsa Guardar aquí.'))}>Copiar</button>
-            )}
+            <button className="primario" disabled={ocupado} onClick={probarYGuardar}>Probar y guardar</button>
           </div>
-          <div className="acciones izquierda"><button type="submit" className="primario">Guardar</button></div>
-        </form>
+        </div>
         {aviso && <p className="aviso">{aviso}</p>}
       </>
     )
@@ -163,12 +170,14 @@ export function ConexionBanco() {
               return 'Banco desconectado.'
             })}>Desconectar</button>
           )}
-          <button className="peligro" onClick={() => {
-            if (!confirm('¿Olvidar el servidor y su clave en este móvil?')) return
+          <button className="peligro" onClick={() => accion(async () => {
+            if (!confirm('¿Borrar la clave privada y la configuración del banco de este iPhone?')) return
+            await desconectar()
+            await borrarClave()
             guardarConfig(null)
-            setServidor(''); setToken(''); setBancos(null)
-            refrescar()
-          }}>Olvidar servidor</button>
+            setHayClave(false); setAppId(''); setBancos(null)
+            return 'Clave y configuración borradas.'
+          })}>Borrar clave y configuración</button>
         </div>
       </details>
 
