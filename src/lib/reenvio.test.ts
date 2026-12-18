@@ -30,6 +30,7 @@ describe('función de reenvío', () => {
   })
   it('valida la URL de la función', () => {
     expect(esURLFuncion(BASE)).toBe(true)
+    expect(esURLFuncion('https://abc123.functions.supabase.co/enable-banking')).toBe(true)
     expect(esURLFuncion('https://app.workers.dev')).toBe(false)
   })
 })

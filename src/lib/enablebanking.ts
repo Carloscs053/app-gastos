@@ -6,14 +6,13 @@ import { db } from './db'
  * - La clave privada (.pem) se importa una vez y se guarda en este iPhone como CryptoKey
  *   NO extraíble: la app puede firmar con ella, pero nadie (ni la propia app) puede leerla de vuelta.
  * - Cada petición lleva un JWT RS256 firmado en el móvil.
- * - Enable Banking no acepta peticiones desde un navegador (CORS), así que se pasa por
- *   una Edge Function de Supabase (supabase/functions/enable-banking) que solo reenvía: no guarda nada ni tiene secretos.
+ * - Enable Banking no acepta peticiones desde un navegador (CORS), así que TODAS pasan por
+ *   la Edge Function de Supabase (supabase/functions/enable-banking), que solo reenvía:
+ *   no guarda nada ni tiene secretos.
  */
 
-const API = 'https://api.enablebanking.com'
-
-/** A quién se llama: el ID de la aplicación (para firmar) y, si hay, la función que reenvía (por CORS). */
-export interface Destino { appId: string; relay?: string }
+/** Con qué se llama: el ID de la aplicación (para firmar) y la URL de la función que reenvía. */
+export interface Destino { appId: string; relay: string }
 export const REDIRECCION = 'https://carloscs053.github.io/app-gastos/'
 const DIAS_PERMISO = 180
 const ID_CLAVE = 'enable-banking'
@@ -99,23 +98,21 @@ async function eb<T>(dest: Destino, ruta: string, opciones: RequestInit = {}): P
   if (!clave) throw new Error('Falta la clave privada de Enable Banking. Impórtala en Ajustes.')
   let r: Response
   try {
-    r = await fetch((dest.relay ? dest.relay.replace(/\/$/, '') : API) + ruta, {
+    r = await fetch(dest.relay.replace(/\/$/, '') + ruta, {
       ...opciones,
       headers: {
-        // Con reenvío, la firma va en x-eb-authorization para no chocar con la cabecera de Supabase.
-        [dest.relay ? 'x-eb-authorization' : 'Authorization']: `Bearer ${await crearJWT(dest.appId, clave)}`,
+        // La firma va en x-eb-authorization para no chocar con la cabecera Authorization de Supabase.
+        'x-eb-authorization': `Bearer ${await crearJWT(dest.appId, clave)}`,
         'Content-Type': 'application/json',
         ...(opciones.headers ?? {}),
       },
     })
   } catch {
-    // fetch solo lanza aquí si no hay red o si el navegador bloquea la llamada (CORS).
+    // fetch solo lanza si no hay red o si no se llega a la función.
     throw new ErrorConexion(
-      !navigator.onLine
-        ? 'Sin conexión a internet.'
-        : dest.relay
-          ? 'No se puede contactar con tu función de Supabase. Revisa la dirección y que "Verify JWT" esté desactivado.'
-          : 'No se puede hablar con Enable Banking desde la app: su API no acepta llamadas directas desde una web (CORS).',
+      navigator.onLine
+        ? 'No se puede contactar con tu función de Supabase. Revisa la dirección y que "Verify JWT" esté desactivado.'
+        : 'Sin conexión a internet.',
     )
   }
   const datos = await r.json().catch(() => ({}))

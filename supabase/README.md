@@ -12,7 +12,8 @@ reenvía a `https://api.enablebanking.com`.
 3. Nombre: `enable-banking` (exactamente así). Borra el código de ejemplo, pega
    `functions/enable-banking/index.ts` y pulsa **Deploy function**.
 4. En los ajustes de la función, **desactiva "Verify JWT"** (o "Enforce JWT verification") y guarda.
-5. Copia la URL de la función (`https://<tu-proyecto>.supabase.co/functions/v1/enable-banking`)
-   en la app: Ajustes → Conexión con el banco.
+5. Copia la URL de la función en la app: Ajustes → Conexión con el banco. Vale cualquiera de las dos
+   formas que enseña Supabase: `https://<tu-proyecto>.supabase.co/functions/v1/enable-banking` o
+   `https://<tu-proyecto>.functions.supabase.co/enable-banking`.
 
 Abrir esa URL en el navegador debe responder `No autorizado`: solo atiende a la app.
