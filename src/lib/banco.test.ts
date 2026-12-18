@@ -3,7 +3,7 @@ import { appIdValido, estadoPermiso, generarToken, huellaBanco } from './banco'
 import { crearJWT, importarPEM, normalizar } from './enablebanking'
 
 const DIA = 86400_000
-const base = { appId: '00000000-0000-0000-0000-000000000000', sesion: 's' }
+const base = { appId: '00000000-0000-0000-0000-000000000000', relay: 'https://x.supabase.co/functions/v1/enable-banking', sesion: 's' }
 
 describe('recordatorio del permiso', () => {
   const ahora = Date.UTC(2026, 11, 15)

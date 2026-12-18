@@ -64,7 +64,7 @@ export function ConexionBanco() {
   }
 
   const probarYGuardar = () => accion(async () => {
-    if (!esURLFuncion(relay)) throw new Error('La dirección debe ser la de tu función: https://<proyecto>.supabase.co/functions/v1/enable-banking')
+    if (!esURLFuncion(relay)) throw new Error('Pega la URL de tu función de Supabase: termina en /enable-banking (por ejemplo https://<proyecto>.supabase.co/functions/v1/enable-banking).')
     if (!hayClave) throw new Error('Importa primero el archivo .pem.')
     if (!appIdValido(appId)) throw new Error('El ID de la aplicación tiene este formato: a1b2c3d4-e5f6-…')
     const c: ConfigBanco = { ...(config ?? {}), appId: appId.trim(), relay: relay.trim() }

@@ -6,9 +6,8 @@ import { hoyISO } from './formato'
 import * as eb from './enablebanking'
 
 /**
- * Conexión con el banco a través de Enable Banking. El ID de la aplicación y la clave privada
- * están en este iPhone (la clave, no extraíble); las peticiones pasan por una Edge Function
- * de Supabase que solo reenvía (Enable Banking no acepta llamadas desde una web).
+ * Conexión con el banco: app → función de Supabase (solo reenvía) → Enable Banking → imaginBank.
+ * El ID de la aplicación y la clave privada están en este iPhone (la clave, no extraíble).
  * La configuración se guarda solo en este móvil.
  */
 
@@ -22,7 +21,7 @@ const PRIMERA_VEZ_DIAS = 90
 
 export interface ConfigBanco {
   appId: string // Application ID de Enable Banking
-  relay?: string // función que reenvía: https://<proyecto>.supabase.co/functions/v1/enable-banking (sin ella, llamada directa)
+  relay: string // función de Supabase que reenvía a Enable Banking
   banco?: string
   estado?: string // para comprobar que la vuelta del banco es la nuestra
   sesion?: string
@@ -34,7 +33,7 @@ export interface ConfigBanco {
 export const leerConfig = (): ConfigBanco | null => {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE) ?? 'null')
-    return c?.appId ? c : null
+    return c?.appId && c?.relay ? c : null
   } catch {
     return null
   }
@@ -45,25 +44,21 @@ export const guardarConfig = (c: ConfigBanco | null) =>
 /** Valor aleatorio sin + / = para que viaje bien en la URL. */
 export const generarToken = () => aBase64(aleatorio(32)).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!)
 
-/** URL de la Edge Function de Supabase que reenvía a Enable Banking. */
-export const esURLFuncion = (url: string) => /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/enable-banking\/?$/.test(url.trim())
+/**
+ * URL de la Edge Function de Supabase. Supabase la enseña de dos formas y valen las dos:
+ * https://<proyecto>.supabase.co/functions/v1/enable-banking y https://<proyecto>.functions.supabase.co/enable-banking
+ */
+export const esURLFuncion = (url: string) =>
+  /^https:\/\/[a-z0-9]+\.(supabase\.co\/functions\/v1|functions\.supabase\.co)\/enable-banking\/?$/.test(url.trim())
 
 export const appIdValido = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim())
 
 // ---------- Llamadas ----------
 
-const destino = (c: ConfigBanco): eb.Destino => ({ appId: c.appId, relay: c.relay })
-
-const api = {
-  bancos: (c: ConfigBanco) => eb.bancos(destino(c)),
-  conectar: (c: ConfigBanco, banco: string, estado: string) => eb.conectar(destino(c), banco, estado),
-  sesion: (c: ConfigBanco, code: string) => eb.crearSesion(destino(c), code),
-  movimientos: (c: ConfigBanco, cuentas: string[], desde: string) => eb.movimientos(destino(c), cuentas, desde),
-  desconectar: (c: ConfigBanco, sesion: string) => eb.borrarSesion(destino(c), sesion),
-}
+// ConfigBanco ya trae appId y relay, así que se pasa tal cual a las funciones de enablebanking.ts.
 
 /** Hace una llamada sencilla (lista de bancos) para comprobar que todo está bien configurado. */
-export const probarConexion = async (c: ConfigBanco) => (await api.bancos(c)).length
+export const probarConexion = async (c: ConfigBanco) => (await eb.bancos(c)).length
 
 // ---------- Estado del permiso (para el recordatorio) ----------
 
@@ -82,13 +77,13 @@ export function estadoPermiso(c: ConfigBanco | null, ahora = Date.now()): Estado
 
 // ---------- Conectar y renovar ----------
 
-export const listarBancos = (c: ConfigBanco) => api.bancos(c)
+export const listarBancos = (c: ConfigBanco) => eb.bancos(c)
 
 /** Pide a Enable Banking la URL del banco y navega a ella. Al volver, la app llama a `terminarConexion`. */
 export async function empezarConexion(c: ConfigBanco, banco: string) {
   const estado = generarToken() // sin + / = para que viaje bien en la URL
   guardarConfig({ ...c, banco, estado })
-  const { url } = await api.conectar(c, banco, estado)
+  const { url } = await eb.conectar(c, banco, estado)
   window.location.href = url
 }
 
@@ -111,7 +106,7 @@ export async function terminarConexionDesdeEnlace(url: string) {
   const c = leerConfig()
   if (!c?.appId) throw new Error('Configura primero la conexión.')
   if (!state || state !== c.estado) throw new Error('La respuesta del banco no coincide con la petición. Vuelve a pulsar Conectar.')
-  const s = await api.sesion(c, code)
+  const s = await eb.crearSesion(c, code)
   guardarConfig({
     ...c,
     estado: undefined,
@@ -137,7 +132,7 @@ export async function terminarConexion(): Promise<'nada' | 'conectado' | 'otro-c
 export async function desconectar() {
   const c = leerConfig()
   if (!c) return
-  if (c.sesion) await api.desconectar(c, c.sesion).catch(() => {})
+  if (c.sesion) await eb.borrarSesion(c, c.sesion).catch(() => {})
   guardarConfig({ appId: c.appId, relay: c.relay })
 }
 
@@ -164,7 +159,7 @@ export async function sincronizar(): Promise<number> {
   if (estado.tipo === 'caducado') throw new Error('El permiso del banco ha caducado. Renuévalo en Ajustes.')
 
   const desde = c.ultimaSync ? restarDias(c.ultimaSync, SOLAPE_DIAS) : restarDias(hoyISO(), PRIMERA_VEZ_DIAS)
-  const { movimientos } = await api.movimientos(c, c.cuentas ?? [], desde)
+  const { movimientos } = await eb.movimientos(c, c.cuentas ?? [], desde)
 
   const vistos = new Map<string, number>()
   const huellas = movimientos.map((m) => {
