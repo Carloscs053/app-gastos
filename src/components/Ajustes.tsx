@@ -4,6 +4,7 @@ import { db, type Movimiento } from '../lib/db'
 import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
 import { AjustesBloqueo } from './AjustesBloqueo'
 import { ConexionBanco } from './ConexionBanco'
+import { MisObjetivos } from './MisObjetivos'
 import { CopiaSeguridad } from './CopiaSeguridad'
 import { badgeDisponible, pedirPermisoAvisos, permisoAvisos } from '../lib/avisos'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
@@ -81,6 +82,7 @@ export function Ajustes() {
 
   return (
     <section className="ajustes">
+      <MisObjetivos />
       <ConexionBanco />
 
       <h3>Importar del banco (CSV)</h3>
