@@ -4,6 +4,7 @@ import { mesActual, nombreMes, sumarMeses } from './lib/formato'
 import { Resumen } from './components/Resumen'
 import { ListaMovimientos } from './components/ListaMovimientos'
 import { Ajustes } from './components/Ajustes'
+import { Consejos } from './components/Consejos'
 import { FormMovimiento } from './components/FormMovimiento'
 import { Categorizar } from './components/Categorizar'
 import { AvisoPendientes } from './components/AvisoPendientes'
@@ -16,7 +17,7 @@ import { esVueltaDelBanco, leerConfig, sincronizar, terminarConexion, tocaSincro
 // Si iOS abrió Safari al volver del banco (almacenamiento distinto al de la app), lo detectamos aquí.
 const vueltaEnOtroContexto = esVueltaDelBanco() && !leerConfig()?.estado
 
-type Pestana = 'resumen' | 'movimientos' | 'ajustes'
+type Pestana = 'resumen' | 'movimientos' | 'consejos' | 'ajustes'
 
 export default function App() {
   const [pestana, setPestana] = useState<Pestana>('resumen')
@@ -36,6 +37,9 @@ export default function App() {
     document.addEventListener('visibilitychange', cambio)
     return () => document.removeEventListener('visibilitychange', cambio)
   }, [])
+
+  // Cada pestaña empieza arriba, aunque la anterior estuviera desplazada.
+  useEffect(() => { window.scrollTo(0, 0) }, [pestana])
 
   // Tras desbloquear: terminar la conexión si volvemos del banco y sincronizar si toca.
   useEffect(() => {
@@ -73,21 +77,23 @@ export default function App() {
 
       <main>
         {/* Siempre montado para que el globo del icono esté al día, también en Ajustes. */}
-        <AvisoPendientes onAbrir={() => setCategorizando(true)} />
+        <AvisoPendientes onAbrir={() => setCategorizando(true)} onConsejos={() => setPestana('consejos')} />
         {pestana !== 'ajustes' && <AvisoPermiso onRenovar={() => setPestana('ajustes')} />}
         {avisoBanco && <button className="banda" onClick={() => setAvisoBanco('')}><span>{avisoBanco}</span><strong>✕</strong></button>}
         {pestana === 'resumen' && <Resumen mes={mes} />}
         {pestana === 'movimientos' && <ListaMovimientos mes={mes} onEditar={(m) => setFormulario({ movimiento: m })} />}
+        {pestana === 'consejos' && <Consejos mes={mes} onObjetivos={() => setPestana('ajustes')} />}
         {pestana === 'ajustes' && <Ajustes />}
       </main>
 
-      {pestana !== 'ajustes' && (
+      {(pestana === 'resumen' || pestana === 'movimientos') && (
         <button className="fab" aria-label="Añadir movimiento" onClick={() => setFormulario({})}>+</button>
       )}
 
       <nav>
         <button className={pestana === 'resumen' ? 'activo' : ''} onClick={() => setPestana('resumen')}>Resumen</button>
         <button className={pestana === 'movimientos' ? 'activo' : ''} onClick={() => setPestana('movimientos')}>Movimientos</button>
+        <button className={pestana === 'consejos' ? 'activo' : ''} onClick={() => setPestana('consejos')}>Consejos</button>
         <button className={pestana === 'ajustes' ? 'activo' : ''} onClick={() => setPestana('ajustes')}>Ajustes</button>
       </nav>
 

@@ -1,5 +1,6 @@
 import { db, type CategoriaPropia, type Movimiento, type Regla } from './db'
 import { cifrar, descifrar, esCopiaCifrada, type CopiaCifrada } from './cifrado'
+import { guardarPerfil, leerPerfil, type Perfil } from './perfil'
 
 interface Contenido {
   version: 1
@@ -7,6 +8,7 @@ interface Contenido {
   movimientos: Movimiento[]
   reglas: Regla[]
   categorias?: CategoriaPropia[] // desde v2; las copias antiguas no lo traen
+  perfil?: Perfil // tus objetivos (desde la pestaña Consejos)
 }
 
 export const contrasenaValida = (c: string) => c.length >= 8
@@ -18,6 +20,7 @@ export async function crearCopiaCifrada(contrasena: string): Promise<CopiaCifrad
     movimientos: await db.movimientos.toArray(),
     reglas: await db.reglas.toArray(),
     categorias: await db.categorias.toArray(),
+    perfil: leerPerfil(),
   }
   return cifrar(JSON.stringify(contenido), contrasena)
 }
@@ -59,4 +62,5 @@ export async function restaurar(c: Contenido) {
     await db.movimientos.bulkAdd(c.movimientos)
     await db.reglas.bulkAdd(c.reglas ?? [])
   })
+  if (c.perfil) guardarPerfil(c.perfil)
 }

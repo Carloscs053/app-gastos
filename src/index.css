@@ -131,3 +131,26 @@ strong.grande { font-size: 1.6rem; }
 
 .tarjeta .nota { display: block; font-size: 0.75rem; opacity: 0.7; margin-top: 2px; }
 .chips-titulo { font-size: 0.85rem; opacity: 0.8; margin: 10px 0 4px; }
+
+/* Consejos */
+.consejos .subtitulo, .ajustes .subtitulo, .subtitulo { margin: 18px 0 6px; font-weight: 600; font-size: .95rem; }
+.barra.presupuesto { position: relative; height: 10px; }
+.barra.presupuesto div { position: absolute; left: 0; top: 0; }
+.barra.presupuesto .previsto { background: var(--acento); opacity: .35; }
+.barra.presupuesto .gastado { background: var(--acento); }
+.barra.presupuesto .gastado.pasa { background: var(--rojo); }
+.lista-consejos { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.lista-consejos li { background: var(--panel); border-radius: 12px; padding: 10px 12px; font-size: .95rem; }
+.lista-consejos .nota, .barras .nota { display: block; font-size: .8rem; opacity: .75; margin-top: 4px; }
+.tarjeta .nota { font-size: .75rem; opacity: .7; }
+.tabla { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.tabla th, .tabla td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--borde); }
+.tabla th:first-child, .tabla td:first-child { text-align: left; }
+.banda.alerta { border-color: var(--rojo); }
+.banda.alerta strong { color: var(--rojo); }
+button.enlace { background: none; border: 0; color: var(--acento); padding: 16px 0; font-size: 1rem; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; color: var(--suave); }
+.fila-fijo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+button.pequeno { padding: 4px 10px; font-size: .8rem; }
+.banda strong { white-space: nowrap; }
+.campo input { width: 100%; box-sizing: border-box; min-width: 0; }
