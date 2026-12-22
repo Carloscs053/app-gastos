@@ -54,5 +54,13 @@ db.version(3).stores({
   claves: 'id',
 })
 
+// v4: los Bizum ya no se categorizan solos (muchos son repartos de cenas). Los que la app
+// había puesto como "Bizum recibido/enviado" vuelven a "Sin categoría" para que los revises.
+db.version(4).stores({}).upgrade((tx) =>
+  tx.table('movimientos')
+    .filter((m) => /bizum/i.test(m.concepto) && (m.categoria === 'Bizum recibido' || m.categoria === 'Bizum enviado'))
+    .modify({ categoria: 'Sin categoría' }),
+)
+
 // Pedimos al navegador que no borre los datos si le falta espacio.
 navigator.storage?.persist?.()
