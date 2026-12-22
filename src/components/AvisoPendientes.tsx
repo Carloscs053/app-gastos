@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Icono } from './Icono'
 import { ponerGlobo } from '../lib/avisos'
 import { db } from '../lib/db'
 import { SIN_CATEGORIA } from '../lib/categorias'
@@ -22,15 +23,15 @@ export function AvisoPendientes({ onAbrir, onConsejos }: { onAbrir: () => void; 
   return (
     <>
       {!!n && (
-        <button className="banda" onClick={onAbrir}>
-          <span>{n === 1 ? '1 movimiento sin categoría' : `${n} movimientos sin categoría`}</span>
-          <strong>Categorizar ›</strong>
+        <button onClick={onAbrir}>
+          <span>{n === 1 ? 'Categoriza 1 movimiento' : `Categoriza ${n} movimientos`}</span>
+          <Icono nombre="derecha" talla={18} />
         </button>
       )}
       {disp.length > 0 && (
-        <button className="banda alerta" onClick={onConsejos}>
+        <button className="alerta" onClick={onConsejos}>
           <span>{disp.length === 1 ? `${disp[0].categoria} se está disparando este mes` : `${disp.length} gastos se están disparando este mes`}</span>
-          <strong>Ver ›</strong>
+          <Icono nombre="derecha" talla={18} />
         </button>
       )}
     </>

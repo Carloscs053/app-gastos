@@ -44,7 +44,6 @@ export function AjustesBloqueo() {
 
   return (
     <>
-      <h3>Bloqueo</h3>
       <p className="ayuda">
         Pide Face ID o un PIN al abrir la app y al volver a ella tras un minuto fuera.
         El PIN sirve de respaldo si Face ID falla.
@@ -54,12 +53,12 @@ export function AjustesBloqueo() {
         <form className="formulario" onSubmit={activar}>
           <input type="password" inputMode="numeric" autoComplete="new-password" placeholder="PIN (4 a 8 cifras)" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
           <input type="password" inputMode="numeric" autoComplete="new-password" placeholder="Repite el PIN" value={repetido} onChange={(e) => setRepetido(e.target.value.replace(/\D/g, ''))} />
-          <div className="acciones izquierda"><button type="submit" className="primario">Activar bloqueo</button></div>
+          <div className="acciones"><button type="submit" className="primario">Activar bloqueo</button></div>
         </form>
       )}
 
       {activo && !quitando && (
-        <div className="acciones izquierda">
+        <div className="acciones">
           {hayFaceID && !conFaceID && <button className="primario" onClick={anadirFaceID}>Añadir Face ID</button>}
           {conFaceID && <button onClick={() => { quitarFaceID(); setConFaceID(false); setAviso('Face ID quitado; queda el PIN.') }}>Quitar Face ID</button>}
           <button className="peligro" onClick={() => { setAviso(''); setQuitando(true) }}>Quitar bloqueo</button>
@@ -69,7 +68,7 @@ export function AjustesBloqueo() {
       {activo && quitando && (
         <form className="formulario" onSubmit={quitar}>
           <input type="password" inputMode="numeric" placeholder="PIN actual" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-          <div className="acciones izquierda">
+          <div className="acciones">
             <button type="button" onClick={() => { setQuitando(false); setPin('') }}>Cancelar</button>
             <button type="submit" className="peligro">Quitar bloqueo</button>
           </div>

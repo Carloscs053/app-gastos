@@ -88,7 +88,6 @@ export function ConexionBanco() {
   if (!config?.appId) {
     return (
       <>
-        <h3>Conexión con el banco</h3>
         <p className="ayuda">
           Trae tus movimientos de imaginBank automáticamente (solo lectura) con Enable Banking. La clave y el ID se quedan en este iPhone;
           tu función de Supabase solo reenvía las peticiones.
@@ -98,15 +97,15 @@ export function ConexionBanco() {
           <input placeholder="https://….supabase.co/functions/v1/enable-banking" value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="off" autoCorrect="off" />
           <span className="ayuda">2. Clave privada de Enable Banking</span>
           {hayClave ? (
-            <p className="aviso">Clave guardada en este iPhone ✓</p>
+            <p className="aviso">Clave guardada en este iPhone</p>
           ) : (
-            <label className="boton secundario">Importar archivo .pem
+            <label className="boton">Importar archivo .pem
               <input type="file" accept=".pem,application/x-pem-file,application/x-x509-ca-cert,text/plain" hidden onChange={elegirPEM} />
             </label>
           )}
           <span className="ayuda">3. ID de la aplicación en Enable Banking</span>
           <input placeholder="Application ID: a1b2c3d4-e5f6-…" value={appId} onChange={(e) => setAppId(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-          <div className="acciones izquierda">
+          <div className="acciones">
             <button className="primario" disabled={ocupado} onClick={probarYGuardar}>Probar y guardar</button>
           </div>
         </div>
@@ -117,8 +116,6 @@ export function ConexionBanco() {
 
   return (
     <>
-      <h3>Conexión con el banco</h3>
-
       {estado.tipo === 'sin-conectar' && (
         <>
           <p className="ayuda">Elige tu banco. Te llevará a su página para dar permiso de solo lectura.</p>
@@ -129,7 +126,7 @@ export function ConexionBanco() {
               <select value={banco} onChange={(e) => setBanco(e.target.value)}>
                 {bancos.map((b) => <option key={b}>{b}</option>)}
               </select>
-              <div className="acciones izquierda">
+              <div className="acciones">
                 <button className="primario" disabled={ocupado || !banco} onClick={() => conectar(banco)}>Conectar</button>
               </div>
             </div>
@@ -146,7 +143,7 @@ export function ConexionBanco() {
               : `permiso válido hasta el ${fecha(config.validoHasta)} (${estado.dias} días).`}
             <br />Última sincronización: {config.ultimaSync ? new Date(config.ultimaSync).toLocaleString('es-ES') : 'nunca'}.
           </p>
-          <div className="acciones izquierda">
+          <div className="acciones">
             {estado.tipo !== 'caducado' && (
               <button className="primario" disabled={ocupado} onClick={() => accion(async () => {
                 const n = await sincronizar()
@@ -158,40 +155,38 @@ export function ConexionBanco() {
         </>
       )}
 
-      <details className="mas-opciones">
-        <summary>Más opciones</summary>
-        <p className="ayuda">
-          Si al volver del banco se abrió Safari en vez de la app, copia aquí la dirección completa de esa página.
-        </p>
-        <div className="formulario">
-          <input placeholder="https://carloscs053.github.io/app-gastos/?code=…" value={enlace} onChange={(e) => setEnlace(e.target.value)} autoCapitalize="off" autoCorrect="off" />
-          <div className="acciones izquierda">
-            <button disabled={!enlace || ocupado} onClick={() => accion(async () => {
-              await terminarConexionDesdeEnlace(enlace)
-              setEnlace('')
-              return 'Banco conectado.'
-            })}>Usar enlace</button>
-          </div>
+      <p className="subtitulo">¿Se abrió Safari?</p>
+      <p className="ayuda">
+        Si al volver del banco se abrió Safari en vez de la app, copia aquí la dirección completa de esa página.
+      </p>
+      <div className="formulario">
+        <input placeholder="https://carloscs053.github.io/app-gastos/?code=…" value={enlace} onChange={(e) => setEnlace(e.target.value)} autoCapitalize="off" autoCorrect="off" />
+        <div className="acciones">
+          <button disabled={!enlace || ocupado} onClick={() => accion(async () => {
+            await terminarConexionDesdeEnlace(enlace)
+            setEnlace('')
+            return 'Banco conectado.'
+          })}>Usar enlace</button>
         </div>
-        <div className="acciones izquierda">
-          {estado.tipo !== 'sin-conectar' && (
-            <button disabled={ocupado} onClick={() => accion(async () => {
-              if (!confirm('¿Desconectar el banco? Se revoca el permiso; tus movimientos se quedan en la app.')) return
-              await desconectar()
-              return 'Banco desconectado.'
-            })}>Desconectar</button>
-          )}
-          <button className="peligro" onClick={() => accion(async () => {
-            if (!confirm('¿Borrar la configuración del banco y la clave de este iPhone?')) return
+      </div>
+      <div className="acciones">
+        {estado.tipo !== 'sin-conectar' && (
+          <button disabled={ocupado} onClick={() => accion(async () => {
+            if (!confirm('¿Desconectar el banco? Se revoca el permiso; tus movimientos se quedan en la app.')) return
             await desconectar()
-            await borrarClave()
-            guardarConfig(null)
-            setHayClave(false); setAppId(''); setRelay(''); setBancos(null)
-            localStorage.removeItem(BORRADOR)
-            return 'Configuración borrada.'
-          })}>Borrar configuración</button>
-        </div>
-      </details>
+            return 'Banco desconectado.'
+          })}>Desconectar</button>
+        )}
+        <button className="peligro" onClick={() => accion(async () => {
+          if (!confirm('¿Borrar la configuración del banco y la clave de este iPhone?')) return
+          await desconectar()
+          await borrarClave()
+          guardarConfig(null)
+          setHayClave(false); setAppId(''); setRelay(''); setBancos(null)
+          localStorage.removeItem(BORRADOR)
+          return 'Configuración borrada.'
+        })}>Borrar configuración</button>
+      </div>
 
       {aviso && <p className="aviso">{aviso}</p>}
     </>

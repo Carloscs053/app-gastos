@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { CATEGORIAS_GASTO } from '../lib/categorias'
 import { guardarPerfil, tipoDeGasto, type Perfil } from '../lib/perfil'
-import { aCentimos, euros, mesActual } from '../lib/formato'
+import { aCentimos, euros, nombreMes, mesActual } from '../lib/formato'
 import { usePerfil } from '../hooks/useAnalisis'
 
 const aTexto = (c?: number) => (c === undefined ? '' : (c / 100).toString().replace('.', ','))
@@ -24,7 +24,6 @@ export function MisObjetivos() {
 
   return (
     <>
-      <h3>Mis objetivos</h3>
       <p className="ayuda">Para los consejos de ahorro. Se guardan solo en este iPhone.</p>
       <div className="formulario">
         <label className="campo">Ingreso neto al mes (€)
@@ -36,7 +35,7 @@ export function MisObjetivos() {
             onChange={(e) => setAhorrado(e.target.value)} onBlur={() => cambiar({ ahorrado: importeOpcional(ahorrado) })} />
         </label>
         <label className="campo">Colchón: de {perfil.colchonMin} a {perfil.colchonMax} meses de ingresos
-          <div className="acciones izquierda">
+          <div className="pareja">
             <select value={perfil.colchonMin} onChange={(e) => cambiar({ colchonMin: Number(e.target.value), colchonMax: Math.max(perfil.colchonMax, Number(e.target.value)) })}>
               {[1, 2, 3, 4, 5, 6, 9, 12].map((n) => <option key={n} value={n}>mín. {n}</option>)}
             </select>
@@ -49,11 +48,11 @@ export function MisObjetivos() {
 
       <p className="subtitulo">Gastos fijos al mes</p>
       <p className="ayuda">Cuotas, préstamos, gimnasio… Si el nombre coincide con el concepto del banco, la app sabe cuándo ya lo has pagado.</p>
-      <ul className="lista-consejos">
+      <ul className="filas">
         {perfil.fijos.map((f, i) => (
-          <li key={i} className="fila-fijo">
-            <span>{f.nombre}: {euros(f.importe)}{f.hasta ? ` hasta ${f.hasta}` : ''}</span>
-            <button className="peligro pequeno" onClick={() => cambiar({ fijos: perfil.fijos.filter((_, j) => j !== i) })}>Quitar</button>
+          <li key={i}>
+            <span>{f.nombre}<span className="nota">{euros(f.importe)} al mes{f.hasta ? `, hasta ${nombreMes(f.hasta).toLowerCase()}` : ''}</span></span>
+            <button className="quitar" onClick={() => cambiar({ fijos: perfil.fijos.filter((_, j) => j !== i) })}>Quitar</button>
           </li>
         ))}
       </ul>
@@ -63,7 +62,7 @@ export function MisObjetivos() {
         <label className="campo">Último mes que lo pagas (opcional)
           <input type="month" min={mesActual()} value={fijo.hasta} onChange={(e) => setFijo({ ...fijo, hasta: e.target.value })} />
         </label>
-        <div className="acciones izquierda">
+        <div className="acciones">
           <button onClick={() => {
             const importe = aCentimos(fijo.importe)
             if (!fijo.nombre.trim() || !importe) { setAviso('Pon un nombre y un importe.'); return }
@@ -75,15 +74,15 @@ export function MisObjetivos() {
         {aviso && <p className="error">{aviso}</p>}
       </div>
 
-      <p className="subtitulo">¿Necesidad o capricho?</p>
-      <p className="ayuda">Necesidades: 50 % del presupuesto. Caprichos: 30 %. Toca para cambiar.</p>
+      <p className="subtitulo">Qué es necesario</p>
+      <p className="ayuda">Lo marcado cuenta como necesidad (50 % del presupuesto). Lo demás, como capricho (30 %).</p>
       <div className="chips">
         {categoriasGasto.map((c) => {
           const t = tipoDeGasto(c, perfil)
           return (
-            <button key={c} className={t === 'necesidad' ? 'chip activo' : 'chip'}
+            <button key={c} aria-pressed={t === 'necesidad'} className={t === 'necesidad' ? 'chip activo' : 'chip'}
               onClick={() => cambiar({ tipos: { ...perfil.tipos, [c]: t === 'necesidad' ? 'capricho' : 'necesidad' } })}>
-              {c}: {t}
+              {c}
             </button>
           )
         })}

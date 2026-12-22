@@ -4,13 +4,16 @@ import { db, type Movimiento } from '../lib/db'
 import { PREAUTORIZACION, SIN_CATEGORIA, categorizar } from '../lib/categorias'
 import { AjustesBloqueo } from './AjustesBloqueo'
 import { ConexionBanco } from './ConexionBanco'
+import { Desplegable } from './Desplegable'
 import { MisObjetivos } from './MisObjetivos'
 import { CopiaSeguridad } from './CopiaSeguridad'
+import { bloqueoActivo } from '../lib/bloqueo'
+import { estadoPermiso, leerConfig } from '../lib/banco'
 import { badgeDisponible, pedirPermisoAvisos, permisoAvisos } from '../lib/avisos'
 import { huellas, interpretarTabla, leerCSV, preautorizaciones, type FilaImportada } from '../lib/importar'
-import { euros } from '../lib/formato'
+import { conceptoLegible, euros } from '../lib/formato'
 
-export function Ajustes() {
+export function Ajustes({ seccion }: { seccion: string }) {
   const reglas = useLiveQuery(() => db.reglas.toArray(), []) ?? []
   const categorias = useLiveQuery(() => db.categorias.toArray(), []) ?? []
   const [previa, setPrevia] = useState<{ filas: FilaImportada[]; descartadas: number; nombre: string } | null>(null)
@@ -80,77 +83,78 @@ export function Ajustes() {
     setAviso('Datos borrados.')
   }
 
+  const conectado = estadoPermiso(leerConfig()).tipo
   return (
-    <section className="ajustes">
-      <MisObjetivos />
-      <ConexionBanco />
+    <section>
+      <Desplegable titulo="Mis objetivos" abierto={seccion === 'objetivos'}><MisObjetivos /></Desplegable>
 
-      <h3>Importar del banco (CSV)</h3>
-      <p className="ayuda">
-        En imaginBank descarga los movimientos (Exportar → CSV) y elígelo aquí.
-        Si importas el mismo archivo dos veces no se duplica nada.
-      </p>
-      <label className="boton">Elegir extracto (CSV)
-        <input type="file" accept=".csv,text/csv,text/plain" hidden onChange={elegirExtracto} />
-      </label>
-
-      {previa && (
-        <div className="previa">
-          <p><strong>{previa.nombre}</strong>: {previa.filas.length} movimientos{previa.descartadas ? `, ${previa.descartadas} filas ignoradas` : ''}.</p>
-          <ul className="movimientos">
-            {previa.filas.slice(0, 5).map((f, i) => (
-              <li key={i}><div><div className="concepto">{f.concepto}</div><div className="categoria">{f.fecha}</div></div>
-                <strong className={f.importe >= 0 ? 'positivo' : 'negativo'}>{euros(f.importe)}</strong></li>
-            ))}
-          </ul>
-          <div className="acciones">
-            <button onClick={() => setPrevia(null)}>Cancelar</button>
-            <button className="primario" onClick={confirmarImportacion}>Importar</button>
-          </div>
+      <h2 className="grupo">Movimientos</h2>
+      <Desplegable titulo="Conexión con el banco" abierto={seccion === 'banco'}
+        estado={conectado === 'sin-conectar' ? 'Sin conectar' : conectado === 'caducado' ? 'Caducada' : 'Activa'}>
+        <ConexionBanco />
+      </Desplegable>
+      <Desplegable titulo="Importar un extracto">
+        <p className="ayuda">En imaginBank, exporta los movimientos en CSV y elige aquí el archivo. Si lo importas dos veces, no se duplica nada.</p>
+        <div className="acciones">
+          <label className="boton">Elegir archivo
+            <input type="file" accept=".csv,text/csv,text/plain" hidden onChange={elegirExtracto} />
+          </label>
         </div>
-      )}
+        {previa && (
+          <>
+            <p className="subtitulo">{previa.filas.length} movimientos{previa.descartadas ? ` (${previa.descartadas} filas ignoradas)` : ''}</p>
+            <ul className="filas">
+              {previa.filas.slice(0, 5).map((f, i) => (
+                <li key={i}><span><span className="concepto">{conceptoLegible(f.concepto)}</span><span className="nota">{f.fecha}</span></span>
+                  <strong className={f.importe >= 0 ? 'positivo' : ''}>{euros(f.importe)}</strong></li>
+              ))}
+            </ul>
+            <div className="acciones">
+              <button className="primario" onClick={confirmarImportacion}>Importar</button>
+              <button onClick={() => setPrevia(null)}>Cancelar</button>
+            </div>
+          </>
+        )}
+        {aviso && <p className="aviso">{aviso}</p>}
+      </Desplegable>
+      <Desplegable titulo="Mis categorías" estado={categorias.length ? String(categorias.length) : undefined}>
+        {categorias.length === 0 && <p className="ayuda">Crea las tuyas con “+ Nueva” al elegir la categoría de un movimiento.</p>}
+        <ul className="filas">
+          {categorias.map((c) => (
+            <li key={c.id}><span>{c.nombre}<span className="nota">{c.tipo === 'gasto' ? 'Gasto' : 'Ingreso'}</span></span>
+              <button className="quitar" onClick={() => quitarCategoria(c.id!, c.nombre)}>Quitar</button></li>
+          ))}
+        </ul>
+      </Desplegable>
+      <Desplegable titulo="Categorías automáticas" estado={reglas.length ? String(reglas.length) : undefined}>
+        {reglas.length === 0 && <p className="ayuda">Al editar un movimiento puedes marcar “Usar siempre esta categoría” y aparecerá aquí.</p>}
+        <ul className="filas">
+          {reglas.map((r) => (
+            <li key={r.id}><span>{r.categoria}<span className="nota">si pone “{r.texto}”</span></span>
+              <button className="quitar" onClick={() => db.reglas.delete(r.id!)}>Quitar</button></li>
+          ))}
+        </ul>
+      </Desplegable>
 
-      {aviso && <p className="aviso">{aviso}</p>}
-
-      <h3>Avisos</h3>
-      <p className="ayuda">
-        Muestra en el icono de la app cuántos movimientos te quedan por categorizar, sin interrumpirte.
-        En iPhone necesita la app añadida a la pantalla de inicio.
-      </p>
-      {permiso === 'granted' ? (
-        <p className="aviso">Avisos activados{badgeDisponible() ? '' : ' (este navegador no muestra el número en el icono)'}.</p>
-      ) : permiso === 'denied' ? (
-        <p className="aviso">Los avisos están bloqueados. Actívalos en Ajustes del iPhone → Notificaciones → Gastos.</p>
-      ) : permiso === 'no-disponible' ? (
-        <p className="aviso">Añade la app a la pantalla de inicio para poder activar los avisos.</p>
-      ) : (
-        <button onClick={async () => setPermiso(await pedirPermisoAvisos())}>Activar avisos</button>
-      )}
-
-      <AjustesBloqueo />
-
-      <CopiaSeguridad />
-
-      <h3>Mis categorías</h3>
-      {categorias.length === 0 && <p className="ayuda">Crea las tuyas con “+ Nueva” al elegir la categoría de un movimiento.</p>}
-      <ul className="reglas">
-        {categorias.map((c) => (
-          <li key={c.id}><span>{c.nombre} <span className="categoria">· {c.tipo}</span></span>
-            <button onClick={() => quitarCategoria(c.id!, c.nombre)}>Quitar</button></li>
-        ))}
-      </ul>
-
-      <h3>Reglas de categorías</h3>
-      {reglas.length === 0 && <p className="ayuda">Al editar un movimiento puedes marcar “Usar siempre esta categoría” y la regla aparecerá aquí.</p>}
-      <ul className="reglas">
-        {reglas.map((r) => (
-          <li key={r.id}><span>“{r.texto}” → {r.categoria}</span>
-            <button onClick={() => db.reglas.delete(r.id!)}>Quitar</button></li>
-        ))}
-      </ul>
-
-      <h3>Zona peligrosa</h3>
-      <button className="peligro" onClick={borrarTodo}>Borrar todos los datos</button>
+      <h2 className="grupo">Este iPhone</h2>
+      <Desplegable titulo="Bloqueo con Face ID o PIN" estado={bloqueoActivo() ? 'Activado' : 'Desactivado'}><AjustesBloqueo /></Desplegable>
+      <Desplegable titulo="Avisos en el icono" estado={permiso === 'granted' ? 'Activados' : 'Desactivados'}>
+        <p className="ayuda">El número del icono cuenta lo que te queda por categorizar y los gastos que se disparan.</p>
+        {permiso === 'granted' ? (
+          !badgeDisponible() && <p className="aviso">Este navegador no muestra el número en el icono.</p>
+        ) : permiso === 'denied' ? (
+          <p className="aviso">Están bloqueados. Actívalos en Ajustes del iPhone → Notificaciones → Gastos.</p>
+        ) : permiso === 'no-disponible' ? (
+          <p className="aviso">Añade la app a la pantalla de inicio para poder activarlos.</p>
+        ) : (
+          <div className="acciones"><button className="primario" onClick={async () => setPermiso(await pedirPermisoAvisos())}>Activar avisos</button></div>
+        )}
+      </Desplegable>
+      <Desplegable titulo="Copia de seguridad"><CopiaSeguridad /></Desplegable>
+      <Desplegable titulo="Borrar todos los datos">
+        <p className="ayuda">Borra los movimientos, las categorías propias y las automáticas de este iPhone. No se puede deshacer.</p>
+        <div className="acciones"><button className="peligro" onClick={borrarTodo}>Borrar todo</button></div>
+      </Desplegable>
     </section>
   )
 }

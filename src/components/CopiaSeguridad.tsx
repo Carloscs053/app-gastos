@@ -61,16 +61,15 @@ export function CopiaSeguridad() {
 
   return (
     <>
-      <h3>Copia de seguridad</h3>
       <p className="ayuda">
         Tus datos solo están en este móvil. Guarda una copia de vez en cuando en tu iCloud personal.
         La copia va cifrada con una contraseña que eliges tú.
       </p>
 
       {modo === 'nada' && (
-        <div className="acciones izquierda">
+        <div className="acciones">
           <button onClick={() => { setAviso(''); setModo('exportar') }}>Exportar copia</button>
-          <label className="boton secundario">Restaurar copia
+          <label className="boton">Restaurar copia
             <input type="file" accept=".json,application/json" hidden onChange={elegirArchivo} />
           </label>
         </div>
@@ -80,7 +79,7 @@ export function CopiaSeguridad() {
         <form className="formulario" onSubmit={exportar}>
           <input type="password" autoComplete="new-password" placeholder="Contraseña (mín. 8 caracteres)" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
           <input type="password" autoComplete="new-password" placeholder="Repite la contraseña" value={repetida} onChange={(e) => setRepetida(e.target.value)} />
-          <div className="acciones izquierda">
+          <div className="acciones">
             <button type="button" onClick={() => cerrar()}>Cancelar</button>
             <button type="submit" className="primario">Cifrar y exportar</button>
           </div>
@@ -91,7 +90,7 @@ export function CopiaSeguridad() {
         <form className="formulario" onSubmit={(e) => { e.preventDefault(); restaurarTexto(archivo.texto, contrasena) }}>
           <p className="ayuda">{archivo.nombre} está cifrada.</p>
           <input type="password" autoComplete="current-password" placeholder="Contraseña de la copia" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
-          <div className="acciones izquierda">
+          <div className="acciones">
             <button type="button" onClick={() => cerrar()}>Cancelar</button>
             <button type="submit" className="primario">Restaurar</button>
           </div>

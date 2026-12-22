@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icono } from './Icono'
 import { comprobarPIN, desbloquearConFaceID, faceIDActivo } from '../lib/bloqueo'
 
 /** Tapa toda la app hasta que se desbloquea con Face ID o con el PIN. */
@@ -28,11 +29,10 @@ export function PantallaBloqueo({ onDesbloquear }: { onDesbloquear: () => void }
 
   return (
     <div className="bloqueo">
-      <div className="candado" aria-hidden>🔒</div>
       <h1>Mis gastos</h1>
 
       {conFaceID && (
-        <button className="primario grande-boton" onClick={probarFaceID}>Desbloquear con Face ID</button>
+        <button className="solo" onClick={probarFaceID}>Desbloquear con Face ID</button>
       )}
 
       <div className="puntos" aria-label={`${pin.length} cifras`}>
@@ -40,15 +40,15 @@ export function PantallaBloqueo({ onDesbloquear }: { onDesbloquear: () => void }
           <span key={i} className={i < pin.length ? 'lleno' : ''} />
         ))}
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <p role="alert">{error}</p>}
 
       <div className="teclado">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
           <button key={d} onClick={() => tecla(d)}>{d}</button>
         ))}
-        <button onClick={() => setPin(pin.slice(0, -1))} aria-label="Borrar">⌫</button>
+        <button className="texto" onClick={() => setPin(pin.slice(0, -1))} aria-label="Borrar"><Icono nombre="borrar" /></button>
         <button onClick={() => tecla('0')}>0</button>
-        <button className="primario" disabled={pin.length < 4} onClick={() => probarPIN(pin)} aria-label="Entrar">OK</button>
+        <button className="texto" disabled={pin.length < 4} onClick={() => probarPIN(pin)} >Entrar</button>
       </div>
     </div>
   )

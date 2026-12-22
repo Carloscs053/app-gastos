@@ -62,18 +62,22 @@ export function FormMovimiento({ movimiento, onCerrar }: Props) {
   return (
     <div className="hoja-fondo" onClick={onCerrar}>
       <form className="hoja" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h2>{editando ? 'Editar movimiento' : 'Nuevo movimiento'}</h2>
+        <div className="cabecera-hoja">
+          <button type="button" onClick={onCerrar}>Cancelar</button>
+          <h2>{editando ? 'Editar' : 'Nuevo movimiento'}</h2>
+          <button type="submit" className="guardar">Guardar</button>
+        </div>
 
         <div className="segmentos">
           <button type="button" className={tipo === 'gasto' ? 'activo' : ''} onClick={() => { setTipo('gasto'); setCategoria('') }}>Gasto</button>
           <button type="button" className={tipo === 'ingreso' ? 'activo' : ''} onClick={() => { setTipo('ingreso'); setCategoria('') }}>Ingreso</button>
         </div>
 
-        <label>Importe (€)
-          <input inputMode="decimal" autoFocus={!editando} placeholder="0,00" value={importe} onChange={(e) => setImporte(e.target.value)} />
+        <label>
+          <input className="importe" aria-label="Importe en euros" inputMode="decimal" autoFocus={!editando} placeholder="0,00 €" value={importe} onChange={(e) => setImporte(e.target.value)} />
         </label>
-        <label>Concepto
-          <input placeholder="Ej. Mercadona" value={concepto} onChange={(e) => setConcepto(e.target.value)} />
+        <label className="campo">Concepto
+          <input placeholder="Por ejemplo, cena con amigos" value={concepto} onChange={(e) => setConcepto(e.target.value)} />
         </label>
         <div className="campo">
           <span>Categoría{!categoria && !editando ? ' (automática si no eliges)' : ''}</span>
@@ -91,17 +95,15 @@ export function FormMovimiento({ movimiento, onCerrar }: Props) {
               : `Usar siempre esta categoría para “${concepto.trim()}”`}
           </label>
         )}
-        <label>Fecha
+        <label className="campo">Fecha
           <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </label>
 
         {error && <p className="error">{error}</p>}
 
-        <div className="acciones">
-          {editando && <button type="button" className="peligro" onClick={borrar}>Borrar</button>}
-          <button type="button" onClick={onCerrar}>Cancelar</button>
-          <button type="submit" className="primario">Guardar</button>
-        </div>
+        {editando && <div className="acciones">
+          <button type="button" className="peligro" onClick={borrar}>Borrar movimiento</button>
+        </div>}
       </form>
     </div>
   )

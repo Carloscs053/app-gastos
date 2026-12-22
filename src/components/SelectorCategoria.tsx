@@ -61,7 +61,7 @@ export function SelectorCategoria({ importe, valor, onElegir }: Props) {
       </div>
       {devolucion.length > 0 && (
         <>
-          <p className="chips-titulo">¿Te devuelven tu parte de un gasto (una cena…)? Elige la categoría del gasto y se descontará de él:</p>
+          <p className="chips-titulo">¿Te devuelven parte de un gasto? Elige cuál y se descontará.</p>
           <div className="chips">
             {devolucion.map((c) => (
               <button type="button" key={c} className={c === valor ? 'chip activo' : 'chip'} onClick={() => onElegir(c)}>
