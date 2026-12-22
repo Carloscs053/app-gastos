@@ -95,7 +95,7 @@ export default function App() {
       </header>
 
       <main>
-        {pestana === 'resumen' && <Resumen mes={mes} onCategoria={(c) => ir('movimientos', { busca: c })} />}
+        {pestana === 'resumen' && <Resumen mes={mes} onCategoria={(c, m) => { if (m) setMes(m); ir('movimientos', { busca: c }) }} />}
         {/* Siempre montado para que el globo del icono esté al día, pero solo se ve en Resumen. */}
         <div className="avisos" hidden={pestana !== 'resumen'}>
           <AvisoPendientes onAbrir={() => setCategorizando(true)} onConsejos={() => ir('consejos')} />

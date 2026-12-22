@@ -1,15 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
-import { euros, nombreMes } from '../lib/formato'
-import { calcularResumen } from '../lib/resumen'
+import { euros, nombreMes, sumarMeses } from '../lib/formato'
+import { calcularResumen, DIA_NOMINA_SIGUIENTE, mesDe } from '../lib/resumen'
 
-export function Resumen({ mes, onCategoria }: { mes: string; onCategoria: (c: string) => void }) {
-  const todos = useLiveQuery(
-    () => db.movimientos.where('fecha').between(`${mes}-01`, `${mes}-31`, true, true).toArray(),
+export function Resumen({ mes, onCategoria }: { mes: string; onCategoria: (c: string, mes?: string) => void }) {
+  const cercanos = useLiveQuery(
+    () => db.movimientos.where('fecha').between(`${sumarMeses(mes, -1)}-${DIA_NOMINA_SIGUIENTE}`, `${mes}-31`, true, true).toArray(),
     [mes],
   )
   const propias = useLiveQuery(() => db.categorias.toArray(), [])
-  if (!todos || !propias) return null
+  if (!cercanos || !propias) return null
+  const todos = cercanos.filter((m) => mesDe(m) === mes)
+  // Nómina cobrada a final del mes pasado (cuenta aquí) y la de este mes, que contará en el siguiente.
+  const nominaAnterior = todos.find((m) => m.categoria === 'Nómina' && !m.fecha.startsWith(mes))
+  const nominaSiguiente = cercanos.find((m) => mesDe(m) > mes)
+  const dia = (fecha: string) => `${Number(fecha.slice(8, 10))} de ${nombreMes(fecha.slice(0, 7)).split(' ')[0].toLowerCase()}`
   // Cuenta por categoría: un Bizum que te devuelven parte de una cena resta del gasto.
   const { ingresos, gastos, devuelto, porGasto, porIngreso } = calcularResumen(todos, propias)
   const quedan = ingresos - gastos
@@ -51,11 +56,17 @@ export function Resumen({ mes, onCategoria }: { mes: string; onCategoria: (c: st
           <ul className="filas">
             {porIngreso.map(([cat, t]) => (
               <li key={cat} className="toca">
-                <button onClick={() => onCategoria(cat)}><span>{cat}</span><strong className="positivo">{euros(t)}</strong></button>
+                <button onClick={() => onCategoria(cat, cat === 'Nómina' ? nominaAnterior?.fecha.slice(0, 7) : undefined)}>
+                  <span>{cat}{cat === 'Nómina' && nominaAnterior && <span className="nota">Cobrada el {dia(nominaAnterior.fecha)}</span>}</span>
+                  <strong className="positivo">{euros(t)}</strong>
+                </button>
               </li>
             ))}
           </ul>
         </>
+      )}
+      {nominaSiguiente && (
+        <p className="nota">La nómina del {dia(nominaSiguiente.fecha)} cuenta para {nombreMes(sumarMeses(mes, 1)).split(' ')[0].toLowerCase()}.</p>
       )}
     </section>
   )

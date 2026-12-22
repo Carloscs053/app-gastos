@@ -1,5 +1,6 @@
 import { CATEGORIAS_GASTO, CATEGORIAS_INGRESO, PREAUTORIZACION } from './categorias'
 import type { CategoriaPropia, Movimiento } from './db'
+import { sumarMeses } from './formato'
 
 export type TipoCategoria = 'gasto' | 'ingreso'
 
@@ -19,6 +20,18 @@ export function tipoDeCategoria(nombre: string, propias: CategoriaPropia[]): Tip
  */
 export function ladoDe(m: Movimiento, propias: CategoriaPropia[]): TipoCategoria {
   return tipoDeCategoria(m.categoria, propias) ?? (m.importe > 0 ? 'ingreso' : 'gasto')
+}
+
+/** Desde este día, la nómina se entiende cobrada "a final de mes". */
+export const DIA_NOMINA_SIGUIENTE = 20
+
+/**
+ * Mes (YYYY-MM) en el que cuenta un movimiento. Es el de su fecha, salvo la nómina cobrada
+ * a final de mes: es la que se gasta el mes siguiente, así que cuenta para ese.
+ */
+export function mesDe(m: Movimiento): string {
+  const mes = m.fecha.slice(0, 7)
+  return m.categoria === 'Nómina' && Number(m.fecha.slice(8, 10)) >= DIA_NOMINA_SIGUIENTE ? sumarMeses(mes, 1) : mes
 }
 
 export interface Resumen {

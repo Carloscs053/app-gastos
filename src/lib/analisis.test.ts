@@ -107,3 +107,20 @@ describe('análisis de gastos', () => {
     expect(h[0].ahorro).toBe(200000 - 54299)
   })
 })
+
+describe('nómina cobrada a final de mes', () => {
+  const movs = ['2026-09', '2026-10', '2026-11'].flatMap((m) => [
+    mov(`${m}-03`, -50000, 'Casa', 'ALQUILER'),
+    mov(`${m}-28`, 200000, 'Nómina', 'NOMINA EMPRESA'),
+  ])
+  it('cada nómina se compara con los gastos del mes siguiente', () => {
+    expect(historico(movs, [], '2026-12')).toEqual([
+      { mes: '2026-10', ingresos: 200000, gastos: 50000, ahorro: 150000 },
+      { mes: '2026-11', ingresos: 200000, gastos: 50000, ahorro: 150000 },
+      { mes: '2026-12', ingresos: 200000, gastos: 0, ahorro: 200000 },
+    ])
+  })
+  it('el primer mes, sin nómina conocida, no hunde el ahorro medio', () => {
+    expect(colchon(movs, [], perfil, '2026-12').ahorroMensualMedio).toBe(150000)
+  })
+})
