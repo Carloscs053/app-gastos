@@ -1,5 +1,5 @@
 import type { CategoriaPropia, Movimiento } from './db'
-import { calcularResumen, ladoDe } from './resumen'
+import { calcularResumen, ladoDe, mesDe } from './resumen'
 import { PREAUTORIZACION, SIN_CATEGORIA } from './categorias'
 import { esConceptoGenerico } from './reglas'
 import { fijosDelMes, tipoDeGasto, type Perfil } from './perfil'
@@ -16,7 +16,16 @@ export const diasDelMes = (mes: string) => {
   return new Date(a, m, 0).getDate()
 }
 
-const delMes = (movs: Movimiento[], mes: string) => movs.filter((m) => m.fecha.startsWith(mes))
+const delMes = (movs: Movimiento[], mes: string) => movs.filter((m) => mesDe(m) === mes)
+
+/**
+ * ¿Es un mes anterior a la primera nómina que conoce la app? Su nómina llegó antes de tener
+ * datos, así que parecería que no ingresaste nada: no sirve para calcular el ahorro.
+ */
+const sinNominaConocida = (movs: Movimiento[], mes: string) => {
+  const conNomina = movs.filter((m) => m.categoria === 'Nómina').map(mesDe)
+  return conNomina.length > 0 && conNomina.every((m) => m > mes)
+}
 const media = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0)
 const mediana = (xs: number[]) => {
   if (!xs.length) return 0
@@ -243,7 +252,7 @@ export interface Colchon {
 
 export function colchon(movs: Movimiento[], propias: CategoriaPropia[], perfil: Perfil, mes: string): Colchon {
   const { ingreso } = ingresoDeReferencia(movs, propias, perfil, mes)
-  const meses = mesesConDatos(movs, mes)
+  const meses = mesesConDatos(movs, mes).filter((m) => !sinNominaConocida(movs, m))
   const ahorros = meses.map((m) => { const r = calcularResumen(delMes(movs, m), propias); return r.ingresos - r.gastos })
   const ahorroMedio = Math.round(media(ahorros))
   const ahorrado = perfil.ahorrado ?? 0
@@ -266,6 +275,7 @@ export function historico(movs: Movimiento[], propias: CategoriaPropia[], mes: s
   const out: FilaMes[] = []
   for (let i = n - 1; i >= 0; i--) {
     const m = sumarMeses(mes, -i)
+    if (sinNominaConocida(movs, m)) continue
     const r = calcularResumen(delMes(movs, m), propias)
     if (r.ingresos || r.gastos) out.push({ mes: m, ingresos: r.ingresos, gastos: r.gastos, ahorro: r.ingresos - r.gastos })
   }

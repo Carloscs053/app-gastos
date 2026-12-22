@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularResumen } from './resumen'
+import { calcularResumen, mesDe } from './resumen'
 import type { Movimiento } from './db'
 
 const mov = (importe: number, categoria: string, concepto = 'x'): Movimiento =>
@@ -37,5 +37,17 @@ describe('resumen con repartos de Bizum', () => {
     expect(r.gastos).toBe(2000 + 500) // Pádel neto 20 € + sin categoría 5 €
     expect(r.ingresos).toBe(700) // sin categoría cuenta por su signo
     expect(r.devuelto).toBe(1000)
+  })
+})
+
+describe('mes en el que cuenta cada movimiento', () => {
+  const en = (fecha: string, categoria: string) => mesDe({ ...mov(100000, categoria), fecha })
+  it('la nómina de final de mes cuenta para el siguiente', () => {
+    expect(en('2026-11-27', 'Nómina')).toBe('2026-12')
+    expect(en('2026-12-30', 'Nómina')).toBe('2027-01')
+  })
+  it('la nómina de principio de mes y todo lo demás cuentan en su mes', () => {
+    expect(en('2026-12-01', 'Nómina')).toBe('2026-12')
+    expect(en('2026-12-28', 'Otros ingresos')).toBe('2026-12')
   })
 })
