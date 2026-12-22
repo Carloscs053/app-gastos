@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Gastos',
         lang: 'es',
         description: 'Gastos e ingresos de mi cuenta personal',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#0f5c52',
+        background_color: '#0f5c52',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

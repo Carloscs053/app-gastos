@@ -9,16 +9,15 @@ export function VueltaBanco() {
   const url = window.location.href
   return (
     <div className="bloqueo">
-      <div className="candado" aria-hidden>🏦</div>
       <h1>Casi está</h1>
-      <p className="ayuda centrado">
+      <p >
         El banco ha vuelto a Safari en lugar de a la app. Copia este enlace, abre <strong>Mis gastos</strong> desde
-        el icono y pégalo en Ajustes → Conexión con el banco → Más opciones → Usar enlace.
+        el icono y pégalo en Ajustes → Conexión con el banco → ¿Se abrió Safari?.
       </p>
-      <button className="primario grande-boton" onClick={() => navigator.clipboard.writeText(url).then(() => setCopiado(true))}>
-        {copiado ? 'Enlace copiado ✓' : 'Copiar enlace'}
+      <button className="solo" onClick={() => navigator.clipboard.writeText(url).then(() => setCopiado(true))}>
+        {copiado ? 'Enlace copiado' : 'Copiar enlace'}
       </button>
-      <p className="ayuda centrado">El enlace solo sirve una vez y caduca en pocos minutos.</p>
+      <p >El enlace solo sirve una vez y caduca en pocos minutos.</p>
     </div>
   )
 }

@@ -11,6 +11,7 @@ import { AvisoPendientes } from './components/AvisoPendientes'
 import { PantallaBloqueo } from './components/PantallaBloqueo'
 import { BLOQUEO_TRAS_MS, bloqueoActivo } from './lib/bloqueo'
 import { AvisoPermiso } from './components/AvisoPermiso'
+import { Icono } from './components/Icono'
 import { VueltaBanco } from './components/VueltaBanco'
 import { esVueltaDelBanco, leerConfig, sincronizar, terminarConexion, tocaSincronizar } from './lib/banco'
 
@@ -18,11 +19,20 @@ import { esVueltaDelBanco, leerConfig, sincronizar, terminarConexion, tocaSincro
 const vueltaEnOtroContexto = esVueltaDelBanco() && !leerConfig()?.estado
 
 type Pestana = 'resumen' | 'movimientos' | 'consejos' | 'ajustes'
+const PESTANAS: [Pestana, string][] = [['resumen', 'Resumen'], ['movimientos', 'Movimientos'], ['consejos', 'Consejos'], ['ajustes', 'Ajustes']]
+
+/** "Diciembre", o "Diciembre 2025" si no es de este año. */
+const tituloMes = (mes: string) => {
+  const [nombre, , anio] = nombreMes(mes).split(' ')
+  return mes.slice(0, 4) === mesActual().slice(0, 4) ? nombre : `${nombre} ${anio}`
+}
 
 export default function App() {
   const [pestana, setPestana] = useState<Pestana>('resumen')
   const [mes, setMes] = useState(mesActual())
   const [formulario, setFormulario] = useState<{ movimiento?: Movimiento } | null>(null)
+  const [busca, setBusca] = useState('')
+  const [seccion, setSeccion] = useState('')
   const [categorizando, setCategorizando] = useState(false)
   const [bloqueada, setBloqueada] = useState(bloqueoActivo)
   const [avisoBanco, setAvisoBanco] = useState('')
@@ -63,38 +73,44 @@ export default function App() {
   // Mientras está bloqueada no se pinta nada de la app (ni datos en pantalla ni en el DOM).
   if (bloqueada) return <PantallaBloqueo onDesbloquear={() => setBloqueada(false)} />
 
+  function ir(p: Pestana, opciones: { busca?: string; seccion?: string } = {}) {
+    setBusca(opciones.busca ?? '')
+    setSeccion(opciones.seccion ?? '')
+    setPestana(p)
+  }
+
   return (
     <div className="app">
       <header>
         {pestana === 'ajustes' ? <h1>Ajustes</h1> : (
           <div className="selector-mes">
-            <button aria-label="Mes anterior" onClick={() => setMes(sumarMeses(mes, -1))}>‹</button>
-            <h1>{nombreMes(mes)}</h1>
-            <button aria-label="Mes siguiente" onClick={() => setMes(sumarMeses(mes, 1))}>›</button>
+            <button className="icono-boton" aria-label="Mes anterior" onClick={() => setMes(sumarMeses(mes, -1))}><Icono nombre="izquierda" /></button>
+            <h1>{tituloMes(mes)}</h1>
+            <button className="icono-boton" aria-label="Mes siguiente" disabled={mes >= mesActual()} onClick={() => setMes(sumarMeses(mes, 1))}><Icono nombre="derecha" /></button>
           </div>
+        )}
+        {(pestana === 'resumen' || pestana === 'movimientos') && (
+          <button className="icono-boton lleno" aria-label="Añadir movimiento" onClick={() => setFormulario({})}><Icono nombre="mas" /></button>
         )}
       </header>
 
       <main>
-        {/* Siempre montado para que el globo del icono esté al día, también en Ajustes. */}
-        <AvisoPendientes onAbrir={() => setCategorizando(true)} onConsejos={() => setPestana('consejos')} />
-        {pestana !== 'ajustes' && <AvisoPermiso onRenovar={() => setPestana('ajustes')} />}
-        {avisoBanco && <button className="banda" onClick={() => setAvisoBanco('')}><span>{avisoBanco}</span><strong>✕</strong></button>}
-        {pestana === 'resumen' && <Resumen mes={mes} />}
-        {pestana === 'movimientos' && <ListaMovimientos mes={mes} onEditar={(m) => setFormulario({ movimiento: m })} />}
-        {pestana === 'consejos' && <Consejos mes={mes} onObjetivos={() => setPestana('ajustes')} />}
-        {pestana === 'ajustes' && <Ajustes />}
+        {pestana === 'resumen' && <Resumen mes={mes} onCategoria={(c) => ir('movimientos', { busca: c })} />}
+        {/* Siempre montado para que el globo del icono esté al día, pero solo se ve en Resumen. */}
+        <div className="avisos" hidden={pestana !== 'resumen'}>
+          <AvisoPendientes onAbrir={() => setCategorizando(true)} onConsejos={() => ir('consejos')} />
+          <AvisoPermiso onRenovar={() => ir('ajustes', { seccion: 'banco' })} />
+          {avisoBanco && <button onClick={() => setAvisoBanco('')}><span>{avisoBanco}</span><span className="nota">Cerrar</span></button>}
+        </div>
+        {pestana === 'movimientos' && <ListaMovimientos mes={mes} buscaInicial={busca} onEditar={(m) => setFormulario({ movimiento: m })} />}
+        {pestana === 'consejos' && <Consejos mes={mes} onObjetivos={() => ir('ajustes', { seccion: 'objetivos' })} />}
+        {pestana === 'ajustes' && <Ajustes seccion={seccion} />}
       </main>
 
-      {(pestana === 'resumen' || pestana === 'movimientos') && (
-        <button className="fab" aria-label="Añadir movimiento" onClick={() => setFormulario({})}>+</button>
-      )}
-
       <nav>
-        <button className={pestana === 'resumen' ? 'activo' : ''} onClick={() => setPestana('resumen')}>Resumen</button>
-        <button className={pestana === 'movimientos' ? 'activo' : ''} onClick={() => setPestana('movimientos')}>Movimientos</button>
-        <button className={pestana === 'consejos' ? 'activo' : ''} onClick={() => setPestana('consejos')}>Consejos</button>
-        <button className={pestana === 'ajustes' ? 'activo' : ''} onClick={() => setPestana('ajustes')}>Ajustes</button>
+        {PESTANAS.map(([p, nombre]) => (
+          <button key={p} aria-current={pestana === p ? 'page' : undefined} onClick={() => ir(p)}><Icono nombre={p} />{nombre}</button>
+        ))}
       </nav>
 
       {categorizando && <Categorizar onCerrar={() => setCategorizando(false)} />}

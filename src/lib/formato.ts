@@ -1,6 +1,16 @@
-const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
+const opciones = { style: 'currency', currency: 'EUR', useGrouping: 'always' } as const
+const fmt = new Intl.NumberFormat('es-ES', opciones)
+const fmtRedondo = new Intl.NumberFormat('es-ES', { ...opciones, maximumFractionDigits: 0 })
 
 export const euros = (centimos: number) => fmt.format(centimos / 100)
+
+/** Sin céntimos, para medias y previsiones, donde no aportan nada. */
+export const eurosRedondos = (centimos: number) => fmtRedondo.format(Math.round(centimos / 100))
+
+/** El banco escribe TODO EN MAYÚSCULAS: se muestra como "Todo en Mayúsculas". Solo cambia lo que se ve. */
+export const conceptoLegible = (c: string) =>
+  c !== c.toUpperCase() ? c : c.toLowerCase().replace(/(^|[\s./*-])(\p{L})/gu, (_, sep: string, l: string) => sep + l.toUpperCase())
+    .replace(/ (De|Del|La|El|Los|Las|Y|En|A)(?= )/g, (m) => m.toLowerCase())
 
 /** Convierte "1.234,56", "-12,5", "12.50" o "−3,00 €" a céntimos. Devuelve null si no es un número. */
 export function aCentimos(texto: string): number | null {

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { SIN_CATEGORIA } from '../lib/categorias'
 import { esConceptoGenerico, recordarCategoria } from '../lib/reglas'
-import { euros } from '../lib/formato'
+import { conceptoLegible, euros } from '../lib/formato'
 import { SelectorCategoria } from './SelectorCategoria'
 
 /**
@@ -32,7 +32,7 @@ export function Categorizar({ onCerrar }: { onCerrar: () => void }) {
     await db.movimientos.update(actual.id!, { categoria })
     if (recordar) {
       const otros = await recordarCategoria(actual.concepto, categoria, { soloSinCategoria: true })
-      setAviso(otros > 0 ? `“${actual.concepto}” → ${categoria}. También en ${otros} más.` : `“${actual.concepto}” → ${categoria}.`)
+      setAviso(otros > 0 ? `Guardado en ${categoria}, y ${otros} más iguales.` : `Guardado en ${categoria}.`)
     } else {
       setAviso('')
     }
@@ -50,44 +50,39 @@ export function Categorizar({ onCerrar }: { onCerrar: () => void }) {
     <div className="hoja-fondo" onClick={onCerrar}>
       <div className="hoja" onClick={(e) => e.stopPropagation()}>
         <div className="cabecera-hoja">
-          <h2>Por categorizar</h2>
-          <span className="contador">{cola.length} pendientes</span>
+          <button type="button" onClick={onCerrar}>Cerrar</button>
+          <h2>{cola.length ? `Quedan ${cola.length}` : 'Categorizar'}</h2>
+          {actual ? <button type="button" onClick={saltar}>Saltar</button> : <span />}
         </div>
 
         {!actual ? (
           <>
             {aviso && <p className="aviso">{aviso}</p>}
-            <p className="vacio">¡Todo categorizado! 🎉</p>
+            <p className="vacio">Todo está categorizado.</p>
             {saltados.length > 0 && <p className="ayuda">Has saltado {saltados.length}. Volverán a aparecer la próxima vez.</p>}
-            <div className="acciones"><button className="primario" onClick={onCerrar}>Cerrar</button></div>
           </>
         ) : (
           <>
             <div className="pregunta">
-              <div className="concepto grande">{actual.concepto}</div>
-              <div className="categoria">
+              <strong className={actual.importe >= 0 ? 'cifra positivo' : 'cifra'}>{euros(actual.importe)}</strong>
+              <div className="concepto">{conceptoLegible(actual.concepto)}</div>
+              <div className="nota">
                 {new Date(actual.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}
                 {mismos > 1 ? ` · ${mismos} movimientos con este concepto` : ''}
               </div>
-              <strong className={actual.importe >= 0 ? 'positivo grande' : 'negativo grande'}>{euros(actual.importe)}</strong>
             </div>
 
             <SelectorCategoria importe={actual.importe} valor="" onElegir={elegir} />
 
             <label className="check">
               <input type="checkbox" checked={recordar} onChange={(e) => setRecordarManual(e.target.checked)} />
-              Recordar para “{actual.concepto}”
+              Hacer lo mismo siempre con “{conceptoLegible(actual.concepto)}”
             </label>
             {esConceptoGenerico(actual.concepto) && (
               <p className="ayuda">Este concepto lo usa el banco para movimientos muy distintos; mejor no recordarlo.</p>
             )}
 
             {aviso && <p className="aviso">{aviso}</p>}
-
-            <div className="acciones">
-              <button type="button" onClick={onCerrar}>Más tarde</button>
-              <button type="button" onClick={saltar}>Saltar</button>
-            </div>
           </>
         )}
       </div>
