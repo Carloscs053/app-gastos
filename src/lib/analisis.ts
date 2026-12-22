@@ -4,6 +4,7 @@ import { PREAUTORIZACION, SIN_CATEGORIA } from './categorias'
 import { esConceptoGenerico } from './reglas'
 import { fijosDelMes, tipoDeGasto, type Perfil } from './perfil'
 import { sumarMeses } from './formato'
+import { mediaEspana } from './mediaEspana'
 
 /**
  * Consejos y estudios calculados en el móvil, sin enviar nada fuera.
@@ -24,9 +25,15 @@ const mediana = (xs: number[]) => {
   return o.length % 2 ? o[i] : (o[i - 1] + o[i]) / 2
 }
 
-/** Meses anteriores a `mes` (hasta `n`) que tienen algún movimiento, del más reciente al más antiguo. */
+/**
+ * Meses anteriores a `mes` (hasta `n`) que tienen algún movimiento, del más reciente al más antiguo.
+ * El primer mes con datos se descarta si empieza después del día 5: el banco solo trae los
+ * últimos 90 días, y un mes a medias falsearía las medias.
+ */
 export function mesesConDatos(movs: Movimiento[], mes: string, n = 3): string[] {
   const hay = new Set(movs.map((m) => m.fecha.slice(0, 7)))
+  const primera = movs.reduce((min, m) => (m.fecha < min ? m.fecha : min), '9999-12-31')
+  if (Number(primera.slice(8, 10)) > 5) hay.delete(primera.slice(0, 7))
   const out: string[] = []
   for (let i = 1; i <= 24 && out.length < n; i++) {
     const m = sumarMeses(mes, -i)
@@ -263,4 +270,19 @@ export function historico(movs: Movimiento[], propias: CategoriaPropia[], mes: s
     if (r.ingresos || r.gastos) out.push({ mes: m, ingresos: r.ingresos, gastos: r.gastos, ahorro: r.ingresos - r.gastos })
   }
   return out
+}
+
+// ---------- Comparación con España ----------
+
+export interface Comparacion { categoria: string; tuya: number; espana: number }
+
+/** Tu gasto medio mensual (meses completos anteriores) frente a la media por persona del INE. */
+export function comparacionEspana(movs: Movimiento[], propias: CategoriaPropia[], mes: string): Comparacion[] {
+  const previos = mesesConDatos(movs, mes).map((m) => gastoPorCategoria(delMes(movs, m), propias))
+  if (!previos.length) return []
+  const cats = new Set(previos.flatMap((p) => [...p.keys()]))
+  return [...cats]
+    .map((c) => ({ categoria: c, tuya: Math.round(media(previos.map((p) => Math.max(p.get(c) ?? 0, 0)))), espana: mediaEspana(c) }))
+    .filter((x): x is Comparacion => x.espana !== null && x.tuya > 0)
+    .sort((a, b) => b.tuya - b.espana - (a.tuya - a.espana))
 }

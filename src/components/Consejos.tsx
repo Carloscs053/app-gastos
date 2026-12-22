@@ -1,4 +1,4 @@
-import { colchon, disparados, dondeRecortar, historico, mesesConDatos, presupuesto, recurrentes, tendencias } from '../lib/analisis'
+import { colchon, comparacionEspana, disparados, dondeRecortar, historico, mesesConDatos, presupuesto, recurrentes, tendencias } from '../lib/analisis'
 import { euros, nombreMes } from '../lib/formato'
 import { useDatosAnalisis } from '../hooks/useAnalisis'
 
@@ -39,6 +39,7 @@ export function Consejos({ mes, onObjetivos }: { mes: string; onObjetivos: () =>
   const rec = recurrentes(movs, mes)
   const tend = tendencias(movs, propias, mes, hoy).filter((t) => t.mediaAnterior > 0 && Math.abs(t.cambio) >= 0.15)
   const hist = historico(movs, propias, mes)
+  const esp = comparacionEspana(movs, propias, mes)
   const mesesPrevios = mesesConDatos(movs, mes).length
 
   if (!p.ingreso) {
@@ -164,6 +165,29 @@ export function Consejos({ mes, onObjetivos }: { mes: string; onObjetivos: () =>
             ))}
           </ul>
           <small className="nota">Total al año: {euros(rec.reduce((s, r) => s + r.anual, 0))}. Revisa si todos te compensan.</small>
+        </>
+      )}
+
+      {esp.length > 0 && (
+        <>
+          <p className="subtitulo">Comparado con la media en España</p>
+          <table className="tabla">
+            <thead><tr><th>Al mes</th><th>Tú</th><th>España</th><th>Diferencia</th></tr></thead>
+            <tbody>
+              {esp.map((e) => (
+                <tr key={e.categoria}>
+                  <td>{e.categoria}</td>
+                  <td>{euros(e.tuya)}</td>
+                  <td>{euros(e.espana)}</td>
+                  <td className={e.tuya > e.espana ? 'negativo' : 'positivo'}>{e.tuya > e.espana ? '+' : ''}{euros(e.tuya - e.espana)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small className="nota">
+            Media por persona, niños incluidos (INE, Encuesta de Presupuestos Familiares 2025). Es orientativa: Transporte incluye
+            la compra de coches y Restaurantes, los hoteles.
+          </small>
         </>
       )}
 
