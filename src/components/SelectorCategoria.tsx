@@ -27,6 +27,9 @@ export function SelectorCategoria({ importe, valor, onElegir }: Props) {
   const mias = propiasDB.filter((c) => c.tipo === tipo).map((c) => c.nombre)
   const miasOtras = propiasDB.filter((c) => c.tipo !== tipo).map((c) => c.nombre)
   const lista = todas ? [...mias, ...deSerie, ...miasOtras, ...deSerieOtras] : [...mias, ...deSerie]
+  // Si entra dinero, a menudo es alguien que te devuelve su parte de un gasto (cena, regalo…):
+  // se ofrece directamente elegir la categoría de ese gasto, que lo descuenta.
+  const devolucion = tipo === 'ingreso' && !todas ? [...miasOtras, ...deSerieOtras] : []
 
   async function crear() {
     try {
@@ -56,6 +59,18 @@ export function SelectorCategoria({ importe, valor, onElegir }: Props) {
           <button type="button" className="chip mas" onClick={() => setCreando(true)}>+ Nueva</button>
         )}
       </div>
+      {devolucion.length > 0 && (
+        <>
+          <p className="chips-titulo">¿Te devuelven tu parte de un gasto (una cena…)? Elige la categoría del gasto y se descontará de él:</p>
+          <div className="chips">
+            {devolucion.map((c) => (
+              <button type="button" key={c} className={c === valor ? 'chip activo' : 'chip'} onClick={() => onElegir(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {creando && (
         <div className="nueva-categoria">
           <input

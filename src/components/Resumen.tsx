@@ -1,14 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Movimiento } from '../lib/db'
+import { db } from '../lib/db'
 import { euros } from '../lib/formato'
-import { PREAUTORIZACION } from '../lib/categorias'
-
-/** Suma por categoría (en positivo) y ordena de mayor a menor. */
-function totalesPorCategoria(movs: Movimiento[]): [string, number][] {
-  const mapa = new Map<string, number>()
-  for (const m of movs) mapa.set(m.categoria, (mapa.get(m.categoria) ?? 0) + Math.abs(m.importe))
-  return [...mapa].sort((a, b) => b[1] - a[1])
-}
+import { calcularResumen } from '../lib/resumen'
 
 function GraficoBarras({ titulo, ranking, tipo, vacio }: {
   titulo: string
@@ -42,32 +35,31 @@ export function Resumen({ mes }: { mes: string }) {
     () => db.movimientos.where('fecha').between(`${mes}-01`, `${mes}-31`, true, true).toArray(),
     [mes],
   )
-  if (!todos) return null
-  // Las preautorizaciones se anulan entre sí: no cuentan ni como gasto ni como ingreso.
-  const movs = todos.filter((m) => m.categoria !== PREAUTORIZACION)
-  const movsIngreso = movs.filter((m) => m.importe > 0)
-  const movsGasto = movs.filter((m) => m.importe < 0)
-
-  const ingresos = movsIngreso.reduce((s, m) => s + m.importe, 0)
-  const gastos = movsGasto.reduce((s, m) => s - m.importe, 0)
+  const propias = useLiveQuery(() => db.categorias.toArray(), [])
+  if (!todos || !propias) return null
+  // Cuenta por categoría: un Bizum que te devuelven parte de una cena resta del gasto.
+  const { ingresos, gastos, devuelto, porGasto, porIngreso } = calcularResumen(todos, propias)
 
   return (
     <section>
       <div className="tarjetas">
         <div className="tarjeta"><span>Ingresos</span><strong className="positivo">{euros(ingresos)}</strong></div>
-        <div className="tarjeta"><span>Gastos</span><strong className="negativo">{euros(gastos)}</strong></div>
+        <div className="tarjeta">
+          <span>Gastos</span><strong className="negativo">{euros(gastos)}</strong>
+          {devuelto > 0 && <small className="nota">ya descontados {euros(devuelto)} que te han devuelto</small>}
+        </div>
         <div className="tarjeta ancha"><span>Balance</span><strong className={ingresos - gastos >= 0 ? 'positivo' : 'negativo'}>{euros(ingresos - gastos)}</strong></div>
       </div>
 
       <GraficoBarras
         titulo="Gastos por categoría"
-        ranking={totalesPorCategoria(movsGasto)}
+        ranking={porGasto}
         tipo="gasto"
         vacio="Aún no hay gastos este mes. Pulsa + para añadir uno."
       />
       <GraficoBarras
         titulo="Ingresos por categoría"
-        ranking={totalesPorCategoria(movsIngreso)}
+        ranking={porIngreso}
         tipo="ingreso"
         vacio="Aún no hay ingresos este mes."
       />

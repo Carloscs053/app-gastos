@@ -69,7 +69,9 @@ export function categorizar(
   for (const r of [...reglasUsuario, ...REGLAS_POR_DEFECTO]) {
     if (r.texto && c.includes(r.texto.toLowerCase())) return r.categoria
   }
-  if (c.includes('bizum')) return importe > 0 ? 'Bizum recibido' : 'Bizum enviado'
+  // Los Bizum no se categorizan solos: muchos son repartos de cenas, y la app te pregunta
+  // si es un ingreso de verdad o la devolución de parte de un gasto.
+  void importe
   return SIN_CATEGORIA
 }
 
