@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Movimiento } from './db'
-import { colchon, disparados, dondeRecortar, historico, presupuesto, recurrentes } from './analisis'
+import { colchon, comparacionEspana, mesesConDatos, disparados, dondeRecortar, historico, presupuesto, recurrentes } from './analisis'
 import { PERFIL_VACIO, type Perfil } from './perfil'
 
 let n = 0
@@ -86,6 +86,19 @@ describe('análisis de gastos', () => {
     expect(c.objetivoMin).toBe(600000)
     expect(c.ahorroMensualMedio).toBe(200000 - 23000 - 1299 - 20000 - 10000)
     expect(c.mesesHastaMin).toBe(Math.ceil(500000 / c.ahorroMensualMedio))
+  })
+
+  it('no usa el primer mes para las medias si está a medias', () => {
+    const conMedioMes = [...todos, mov('2026-08-23', -5000, 'Ocio')]
+    expect(mesesConDatos(conMedioMes, '2026-12', 6)).toEqual(['2026-11', '2026-10', '2026-09'])
+    expect(mesesConDatos([mov('2026-11-20', -5000, 'Ocio')], '2026-12')).toEqual([])
+  })
+
+  it('compara con la media por persona en España', () => {
+    const r = comparacionEspana(todos, [], '2026-12')
+    // 3.282 € por hogar al año -> 1.315 € por persona -> 109,60 € al mes.
+    expect(r.find((x) => x.categoria === 'Restaurantes')).toEqual({ categoria: 'Restaurantes', tuya: 10000, espana: 10960 })
+    expect(r.find((x) => x.categoria === 'Suscripciones')).toBeUndefined() // sin equivalente claro
   })
 
   it('compara los últimos meses', () => {
